@@ -22,6 +22,7 @@ A multi-task **3D Convolutional Neural Network** that classifies **crop type** (
 - [Configuration](#configuration)
 - [Output Files](#output-files)
 - [Results](#results)
+- [Next Steps](#next-steps)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -271,6 +272,85 @@ After training with the default configuration:
 | Health Detection | Test Accuracy | ~82-83% |
 
 The model generalizes well across both tasks without overfitting, thanks to multi-index anomaly detection for health labels, data augmentation, label smoothing, and L2 regularization.
+
+---
+## Next Steps
+
+## Objective
+Transition from a **tabular ML model** to a **complete hyperspectral remote sensing pipeline** with spatial outputs (maps + time-series).
+
+---
+
+## 1. Convert Tabular Data → Hyperspectral Cube
+
+**Goal:** Represent data in spatial format `(H × W × Bands)`
+
+### Tasks:
+- Extract spectral columns (`X437 → X1215`)
+- Reshape dataset into a 3D cube
+- Ensure correct dimensions:
+  - Height (H)
+  - Width (W)
+  - Bands (131)
+
+### Outcome:
+- Simulated hyperspectral image cube
+- Foundation for spatial visualization and CNN justification
+
+---
+
+## 2. Generate Vegetation Index Maps (NDVI & NDRE)
+
+**Goal:** Create meaningful agricultural maps from hyperspectral data
+
+### Tasks:
+- Identify key bands:
+  - Red (~671 nm)
+  - NIR (~800 nm)
+  - Red-edge (~720 nm)
+- Compute indices:
+  - **NDVI = (NIR - Red) / (NIR + Red)**
+  - **NDRE = (NIR - RedEdge) / (NIR + RedEdge)**
+- Convert outputs into 2D heatmaps
+
+### Outcome:
+- NDVI Map (crop health)
+- NDRE Map (nitrogen/fertilizer insight)
+
+---
+
+## 3. Build Time-Series + Prediction Maps
+
+**Goal:** Add temporal and AI-based insights
+
+### Tasks:
+- Use `Month` and `Year` to create time-based sequences
+- Track NDVI changes over time (growth trends)
+- Apply trained 3D CNN model:
+  - Generate **Crop Classification Map**
+  - Generate **Health Map**
+
+### Outcome:
+- Time-series growth analysis
+- Spatial prediction maps (ready for visualization/dashboard)
+
+---
+
+## Final Deliverables
+
+- ✅ Hyperspectral Cube (H × W × Bands)
+- ✅ NDVI / NDRE Maps
+- ✅ Time-Series Data
+- ✅ Crop & Health Prediction Maps
+
+---
+
+## Key Transition
+
+> From: **CSV-based ML model**  
+> To: **Full Remote Sensing System with Spatial Intelligence**
+
+This step is critical to align the project with real-world agricultural applications.
 
 ---
 
