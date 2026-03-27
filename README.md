@@ -65,6 +65,7 @@ AgriAI/
 |-- evaluate.py         # Evaluation metrics, reports, confusion matrices
 |-- inference.py        # Load saved model & predict on new data
 |-- main.py             # End-to-end pipeline orchestrator
+|-- hyperspectral_cube.py # Task 1: tabular → H×W×Bands cube + visualisations
 |-- requirements.txt    # Python dependencies
 |-- README.md           # This file
 |-- saved_model/        # Created after training
@@ -281,21 +282,14 @@ Transition from a **tabular ML model** to a **complete hyperspectral remote sens
 
 ---
 
-## 1. Convert Tabular Data → Hyperspectral Cube
+## 1. ✅ Convert Tabular Data → Hyperspectral Cube
 
-**Goal:** Represent data in spatial format `(H × W × Bands)`
+**Goal:** Represent data in spatial format `(H × W × Bands)` — **DONE**
 
-### Tasks:
-- Extract spectral columns (`X437 → X1215`)
-- Reshape dataset into a 3D cube
-- Ensure correct dimensions:
-  - Height (H)
-  - Width (W)
-  - Bands (131)
-
-### Outcome:
-- Simulated hyperspectral image cube
-- Foundation for spatial visualization and CNN justification
+### Results:
+- Cube shape: `(84, 84, 67)` — 6,988 samples on an 84×84 grid with 67 bands (X437 → X1215)
+- Run: `python hyperspectral_cube.py`
+- Outputs saved to `saved_model/cube_outputs/`
 
 ---
 

@@ -51,3 +51,8 @@ MODEL_PATH         = os.path.join(SAVED_MODEL_DIR, MODEL_FILENAME)
 HISTORY_PLOT       = os.path.join(SAVED_MODEL_DIR, "training_history.png")
 SCALER_PATH        = os.path.join(SAVED_MODEL_DIR, "scaler.pkl")
 LABEL_ENCODER_PATH = os.path.join(SAVED_MODEL_DIR, "label_encoder.pkl")
+
+# ── Hyperspectral Cube ──────────────────────────────────────────────
+CUBE_OUTPUT_DIR      = os.path.join(SAVED_MODEL_DIR, "cube_outputs")
+CUBE_SPECTRAL_START  = 437    # start wavelength (nm) for cube extraction
+CUBE_SPECTRAL_END    = 1215   # end wavelength (nm) for cube extraction
