@@ -1,0 +1,135 @@
+"""
+Spectral Analysis Page
+======================
+Hyperspectral-based crop prediction and health assessment.
+"""
+
+import streamlit as st
+import numpy as np
+import pandas as pd
+from agri_utils import (
+    load_hyperspectral_model,
+    compute_ndvi,
+    compute_ndre,
+    predict_crop_and_health,
+    generate_health_summary,
+)
+
+
+def main():
+    st.set_page_config(
+        page_title="Spectral Analysis - AgriAI",
+        page_icon="🔬",
+        layout="wide",
+    )
+    
+    st.title("🔬 Spectral Analysis")
+    
+    # Load model
+    model_info = load_hyperspectral_model()
+    model = model_info.get("model")
+    
+    st.markdown("---")
+    
+    # Simple two-column layout
+    col1, col2 = st.columns(2, gap="large")
+    
+    with col1:
+        st.subheader("📊 Input Data")
+        
+        # Soil Parameters
+        st.markdown("**Soil (NPK)**")
+        n_value = st.slider("Nitrogen (N) mg/kg", 0.0, 100.0, 50.0, step=1.0)
+        p_value = st.slider("Phosphorus (P) mg/kg", 0.0, 100.0, 25.0, step=1.0)
+        k_value = st.slider("Potassium (K) mg/kg", 0.0, 100.0, 40.0, step=1.0)
+        
+        st.markdown("**Spectral Reflectance**")
+        nir_value = st.slider("NIR (~800nm)", 0.0, 1.0, 0.5, step=0.05)
+        red_value = st.slider("Red (~670nm)", 0.0, 1.0, 0.2, step=0.05)
+        red_edge_value = st.slider("Red-Edge (~720nm)", 0.0, 1.0, 0.35, step=0.05)
+    
+    with col2:
+        st.subheader("📈 Indices")
+        
+        ndvi = compute_ndvi(nir_value, red_value)
+        ndre = compute_ndre(nir_value, red_edge_value)
+        
+        col_idx1, col_idx2 = st.columns(2)
+        with col_idx1:
+            st.metric("NDVI", f"{ndvi:.3f}")
+        with col_idx2:
+            st.metric("NDRE", f"{ndre:.3f}")
+        
+        # Simple status
+        if ndvi > 0.6:
+            st.success("✅ Good vegetation health")
+        elif ndvi > 0.3:
+            st.warning("⚠️ Moderate vegetation")
+        else:
+            st.error("🔴 Poor vegetation")
+    
+    st.markdown("---")
+    
+    # Analysis Button
+    if st.button("🔍 Analyze", use_container_width=True, key="analyze_btn"):
+        with st.spinner("Analyzing..."):
+            results = predict_crop_and_health(
+                model,
+                nir=nir_value,
+                red=red_value,
+                red_edge=red_edge_value,
+            )
+        
+        st.session_state["spectral_results"] = results
+        st.session_state["ndvi"] = ndvi
+        st.session_state["ndre"] = ndre
+        st.session_state["soil_data"] = {"N": n_value, "P": p_value, "K": k_value}
+        st.success("✅ Analysis complete!")
+    
+    st.markdown("---")
+    
+    # Display Results
+    if "spectral_results" in st.session_state:
+        st.subheader("📋 Results")
+        
+        results = st.session_state["spectral_results"]
+        ndvi = st.session_state.get("ndvi", 0)
+        
+        col_r1, col_r2 = st.columns(2, gap="large")
+        
+        with col_r1:
+            st.write("**Predicted Crop**")
+            st.subheader(results["crop"])
+            st.write(f"Confidence: {results['crop_confidence']*100:.0f}%")
+        
+        with col_r2:
+            st.write("**Health Status**")
+            if results["health_confidence"] > 0.6:
+                st.success(f"🟢 {results['health']}")
+            elif results["health_confidence"] > 0.4:
+                st.warning(f"🟡 {results['health']}")
+            else:
+                st.error(f"🔴 {results['health']}")
+            st.write(f"Score: {results['health_confidence']*100:.0f}%")
+        
+        st.markdown("---")
+        
+        # Summary table
+        summary_df = pd.DataFrame({
+            "Metric": ["Crop", "Health", "NDVI", "NDRE", "Nitrogen", "Phosphorus", "Potassium"],
+            "Value": [
+                results["crop"],
+                results["health"],
+                f"{ndvi:.4f}",
+                f"{st.session_state.get('ndre', 0):.4f}",
+                f"{st.session_state['soil_data']['N']:.1f} mg/kg",
+                f"{st.session_state['soil_data']['P']:.1f} mg/kg",
+                f"{st.session_state['soil_data']['K']:.1f} mg/kg",
+            ]
+        })
+        
+        st.dataframe(summary_df, use_container_width=True, hide_index=True)
+
+
+if __name__ == "__main__":
+    main()
