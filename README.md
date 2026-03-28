@@ -22,7 +22,11 @@ A multi-task **3D Convolutional Neural Network** that classifies **crop type** (
 - [Configuration](#configuration)
 - [Output Files](#output-files)
 - [Results](#results)
+- [Implementation: Hyperspectral Cube Pipeline](#implementation-hyperspectral-cube-pipeline)
 - [Next Steps](#next-steps)
+  - [Task 1 — Hyperspectral Cube ✅](#task-1--convert-tabular-data--hyperspectral-cube--complete)
+  - [Task 2 — Vegetation Index Maps 🔲](#task-2--generate-vegetation-index-maps-ndvi--ndre--next)
+  - [Task 3 — Time-Series + Prediction Maps 🔲](#task-3--build-time-series--prediction-maps--planned)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -275,76 +279,136 @@ After training with the default configuration:
 The model generalizes well across both tasks without overfitting, thanks to multi-index anomaly detection for health labels, data augmentation, label smoothing, and L2 regularization.
 
 ---
+
+## Implementation: Hyperspectral Cube Pipeline
+
+> **Module:** `hyperspectral_cube.py` — converts the flat tabular dataset into a simulated hyperspectral image cube with spatial layout, metadata grids, and diagnostic visualizations.
+
+### Why This Matters
+
+The original pipeline treats each sample as an isolated 1D spectral vector `(1, 1, 131, 1)`. Real-world remote sensing operates on **spatial image cubes** `(H × W × Bands)`. This module bridges that gap by arranging the tabular rows onto a 2D grid, producing a cube that downstream tasks (vegetation maps, prediction maps) can consume directly.
+
+### Pipeline Steps
+
+```
+load_raw_data()
+  ↓  download dataset, filter bands to 437–1215 nm range
+build_hyperspectral_cube()
+  ↓  arrange samples on near-square grid, build crop & health grids
+save_cube_artifacts()
+  ↓  persist cube (.npy) and metadata (.npz)
+visualize_cube()
+  ↓  generate 3 diagnostic PNGs
+_print_summary()
+  ↓  formatted console report
+```
+
+### Key Functions
+
+| Function | Purpose |
+|----------|---------|
+| `load_raw_data()` | Downloads dataset, selects spectral columns within `CUBE_SPECTRAL_START`–`CUBE_SPECTRAL_END` (default 437–1215 nm), drops NaN rows |
+| `build_hyperspectral_cube()` | Arranges N samples on a near-square `(H × W)` grid, NaN-pads empty cells; also builds `crop_grid` (string labels) and `health_grid` (binary via Isolation Forest) |
+| `save_cube_artifacts()` | Saves `hyperspectral_cube.npy` and `cube_metadata.npz` (crop grid, health grid, band names, dimensions) to `saved_model/cube_outputs/` |
+| `visualize_cube()` | Generates three diagnostic PNGs (see below) |
+| `_print_summary()` | Prints a formatted dimension/stats report to console |
+
+### Visualizations Generated
+
+| Output File | Description |
+|-------------|-------------|
+| `false_color_composite.png` | NIR / Red / Green false-colour composite — vegetation appears bright; uses 2–98th percentile normalization |
+| `single_band_heatmap.png` | Viridis heatmap of the mid-range band showing reflectance variation across the grid |
+| `spectral_profile.png` | Full spectral signature of a random valid pixel (wavelength vs. reflectance) |
+
+### Configuration (`config.py`)
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `CUBE_OUTPUT_DIR` | `saved_model/cube_outputs/` | Directory for all cube outputs |
+| `CUBE_SPECTRAL_START` | 437 | Start wavelength (nm) for band selection |
+| `CUBE_SPECTRAL_END` | 1215 | End wavelength (nm) — excludes noisy SWIR bands |
+
+### Running the Cube Pipeline
+
+```bash
+python hyperspectral_cube.py
+```
+
+**Output:**
+- Cube shape: `(84, 84, 67)` — 6,988 samples on an 84 × 84 grid with 67 spectral bands
+- All outputs saved to `saved_model/cube_outputs/`
+
+### Output Files
+
+| File | Format | Contents |
+|------|--------|----------|
+| `hyperspectral_cube.npy` | NumPy array | `(84, 84, 67)` float32 reflectance cube, NaN-padded |
+| `cube_metadata.npz` | NumPy archive | `crop_grid`, `health_grid`, `band_names`, grid dimensions |
+| `false_color_composite.png` | PNG | NIR-Red-Green false-colour image |
+| `single_band_heatmap.png` | PNG | Mid-band reflectance heatmap |
+| `spectral_profile.png` | PNG | Spectral curve of a sample pixel |
+
+---
+
 ## Next Steps
 
-## Objective
+### Objective
+
 Transition from a **tabular ML model** to a **complete hyperspectral remote sensing pipeline** with spatial outputs (maps + time-series).
 
----
-
-## 1. ✅ Convert Tabular Data → Hyperspectral Cube
-
-**Goal:** Represent data in spatial format `(H × W × Bands)` — **DONE**
-
-### Results:
-- Cube shape: `(84, 84, 67)` — 6,988 samples on an 84×84 grid with 67 bands (X437 → X1215)
-- Run: `python hyperspectral_cube.py`
-- Outputs saved to `saved_model/cube_outputs/`
+> From: **CSV-based ML model → Full Remote Sensing System with Spatial Intelligence**
 
 ---
 
-## 2. Generate Vegetation Index Maps (NDVI & NDRE)
+### Task 1 — Convert Tabular Data → Hyperspectral Cube  ✅ Complete
 
-**Goal:** Create meaningful agricultural maps from hyperspectral data
-
-### Tasks:
-- Identify key bands:
-  - Red (~671 nm)
-  - NIR (~800 nm)
-  - Red-edge (~720 nm)
-- Compute indices:
-  - **NDVI = (NIR - Red) / (NIR + Red)**
-  - **NDRE = (NIR - RedEdge) / (NIR + RedEdge)**
-- Convert outputs into 2D heatmaps
-
-### Outcome:
-- NDVI Map (crop health)
-- NDRE Map (nitrogen/fertilizer insight)
+Tabular spectral data has been reshaped into a spatial `(H × W × Bands)` cube with crop and health metadata grids, along with three diagnostic visualizations. See [Implementation: Hyperspectral Cube Pipeline](#implementation-hyperspectral-cube-pipeline) above for details.
 
 ---
 
-## 3. Build Time-Series + Prediction Maps
+### Task 2 — Generate Vegetation Index Maps (NDVI & NDRE)  🔲 Next
 
-**Goal:** Add temporal and AI-based insights
+**Goal:** Produce meaningful 2D agricultural heatmaps from the hyperspectral cube.
 
-### Tasks:
-- Use `Month` and `Year` to create time-based sequences
-- Track NDVI changes over time (growth trends)
-- Apply trained 3D CNN model:
-  - Generate **Crop Classification Map**
-  - Generate **Health Map**
+**Plan:**
+- Extract key bands from the cube: **Red** (~671 nm), **NIR** (~800 nm), **Red-Edge** (~720 nm)
+- Compute spatial index maps:
+  - **NDVI** = (NIR − Red) / (NIR + Red) → crop health indicator
+  - **NDRE** = (NIR − RedEdge) / (NIR + RedEdge) → nitrogen / fertilizer insight
+- Render as colour-mapped 2D heatmaps and save to `saved_model/cube_outputs/`
 
-### Outcome:
-- Time-series growth analysis
-- Spatial prediction maps (ready for visualization/dashboard)
-
----
-
-## Final Deliverables
-
-- ✅ Hyperspectral Cube (H × W × Bands)
-- ✅ NDVI / NDRE Maps
-- ✅ Time-Series Data
-- ✅ Crop & Health Prediction Maps
+**Expected Outputs:**
+- `ndvi_map.png` — NDVI heatmap
+- `ndre_map.png` — NDRE heatmap
+- Corresponding `.npy` arrays for downstream use
 
 ---
 
-## Key Transition
+### Task 3 — Build Time-Series + Prediction Maps  🔲 Planned
 
-> From: **CSV-based ML model**  
-> To: **Full Remote Sensing System with Spatial Intelligence**
+**Goal:** Add temporal analysis and AI-driven spatial prediction maps.
 
-This step is critical to align the project with real-world agricultural applications.
+**Plan:**
+- Use `Month` and `Year` columns to create time-based sequences
+- Track NDVI changes over time to visualize crop growth trends
+- Apply the trained 3D CNN model to the cube:
+  - Generate a **Crop Classification Map** (per-pixel crop type)
+  - Generate a **Health Prediction Map** (per-pixel healthy / unhealthy)
+
+**Expected Outputs:**
+- Time-series growth plots
+- Spatial crop and health prediction maps (ready for dashboard/visualization)
+
+---
+
+### Roadmap Summary
+
+| Task | Status | Deliverable |
+|------|--------|-------------|
+| 1. Hyperspectral Cube | ✅ Done | `(H×W×Bands)` cube + metadata + visualizations |
+| 2. Vegetation Index Maps | 🔲 Next | NDVI & NDRE heatmaps |
+| 3. Time-Series + Prediction Maps | 🔲 Planned | Growth trends, crop & health maps |
 
 ---
 
