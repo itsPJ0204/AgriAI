@@ -249,15 +249,15 @@ The app loads models at startup and exposes:
 
 ```mermaid
 flowchart TD
-    A[Leaf Image 224x224x3] --> B[MobileNetV2 Base (ImageNet)]
-    B --> C[GlobalAveragePooling2D]
-    C --> D[Dropout(0.5)]
-    D --> E[Dense(256, relu)]
-    E --> F[Dropout(0.4)]
-    F --> G[Dense(128, relu)]
-    G --> H[Dropout(0.2)]
-    H --> I[Dense(num_classes, softmax)]
-    I --> J[Disease class probabilities]
+    A["Leaf Image 224x224x3"] --> B["MobileNetV2 Base (ImageNet)"]
+    B --> C["GlobalAveragePooling2D"]
+    C --> D["Dropout(0.5)"]
+    D --> E["Dense(256, relu)"]
+    E --> F["Dropout(0.4)"]
+    F --> G["Dense(128, relu)"]
+    G --> H["Dropout(0.2)"]
+    H --> I["Dense(num_classes, softmax)"]
+    I --> J["Disease class probabilities"]
 ```
 
 - Preprocessing: `MobileNetV2` ImageNet preprocessing via `preprocess_input`
@@ -268,11 +268,11 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Input Features]
-    A --> B[Encode Soil Type + Crop Type]
-    B --> C[StandardScaler Normalization]
-    C --> D[RandomForestClassifier]
-    D --> E[Fertilizer label]
+    A["Input Features"]
+    A --> B["Encode Soil Type + Crop Type"]
+    B --> C["StandardScaler Normalization"]
+    C --> D["RandomForestClassifier"]
+    D --> E["Fertilizer label"]
 ```
 
 - Input features: `Temparature`, `Humidity`, `Moisture`, `Soil Type`, `Crop Type`, `Nitrogen`, `Potassium`, `Phosphorous`
