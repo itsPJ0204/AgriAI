@@ -52,17 +52,23 @@ async def startup_event():
     if hyper_status["status"] == "success":
         models["hyperspectral"] = hyper_status["model"]
         print("[OK] Hyperspectral model loaded.")
+    else:
+        print(f"[WARN] Hyperspectral model failed: {hyper_status.get('message', hyper_status['status'])}")
 
     disease_status = load_disease_model()
     if disease_status["status"] == "success":
         models["disease"] = disease_status["model"]
         models["disease_classes"] = disease_status.get("class_names")
         print("[OK] Disease model loaded.")
+    else:
+        print(f"[WARN] Disease model failed: {disease_status.get('message', disease_status['status'])}")
 
     fert_status = load_fertilizer_model()
     if fert_status["status"] in ("success", "mock"): # some versions return mock loosely
         models["fertilizer"] = fert_status["model"]
         print("[OK] Fertilizer model loaded.")
+    else:
+        print(f"[WARN] Fertilizer model failed: {fert_status.get('message', fert_status['status'])}")
 
 @app.get("/api/metadata")
 async def get_metadata():
@@ -107,6 +113,8 @@ async def predict_spectral(req: SpectralRequest):
 
 @app.post("/api/predict/disease")
 async def predict_disease(file: UploadFile = File(...)):
+    if models["disease"] is None:
+        raise HTTPException(status_code=503, detail="Disease detection model not loaded. Please check server logs.")
     try:
         contents = await file.read()
         image = Image.open(io.BytesIO(contents))
@@ -132,6 +140,8 @@ async def predict_integrated(file: UploadFile = File(...)):
     Real-time image analysis. Extracts color channel features directly 
     from the uploaded pixels and analyzes crop type and health.
     """
+    if models["hyperspectral"] is None:
+        raise HTTPException(status_code=503, detail="Hyperspectral model not loaded. Please check server logs.")
     try:
         contents = await file.read()
         image = Image.open(io.BytesIO(contents)).convert("RGB")
