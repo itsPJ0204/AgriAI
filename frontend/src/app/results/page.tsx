@@ -51,56 +51,56 @@ export default function ResultsPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <GlassCard className="space-y-6">
-          <div className="rounded-3xl border border-slate-200/70 bg-slate-50/80 p-6">
-            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">Health trends</p>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+          <div className="rounded-2xl border border-black/[0.06] bg-[#fafafa] p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#6F6F6F]">Health trends</p>
+            <p className="mt-3 text-sm leading-7 text-[#6F6F6F]">
               Visualize the progress across recent field analyses and understand how health scores have evolved.
             </p>
           </div>
 
           {trendData.length ? (
-            <div className="h-80 rounded-3xl border border-slate-200/70 bg-white/95 p-4">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-80 rounded-2xl border border-black/[0.06] bg-white p-4">
+              <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                 <LineChart data={trendData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="name" tick={{ fill: "#475569", fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fill: "#475569", fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+                  <XAxis dataKey="name" tick={{ fill: "#6F6F6F", fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 100]} tick={{ fill: "#6F6F6F", fontSize: 12 }} axisLine={false} tickLine={false} />
                   <Tooltip wrapperStyle={{ borderRadius: 14 }} />
-                  <Line type="monotone" dataKey="score" stroke="#0F3D2E" strokeWidth={3} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="score" stroke="#000000" strokeWidth={3} dot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="rounded-3xl border border-slate-200/70 bg-white/90 p-6 text-sm text-muted-foreground">
+            <div className="rounded-2xl border border-black/[0.06] bg-white p-6 text-sm text-[#6F6F6F]">
               No health trend available yet. Run a field analysis to build the chart.
             </div>
           )}
         </GlassCard>
 
         <GlassCard className="space-y-6">
-          <div className="rounded-3xl border border-slate-200/70 bg-slate-50/80 p-6">
-            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">Summary</p>
-            <div className="mt-4 space-y-4 text-sm text-muted-foreground">
-              <div className="flex items-center justify-between rounded-3xl bg-white/90 px-4 py-4">
+          <div className="rounded-2xl border border-black/[0.06] bg-[#fafafa] p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#6F6F6F]">Summary</p>
+            <div className="mt-4 space-y-4 text-sm text-[#6F6F6F]">
+              <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-4">
                 <span>Recent scans</span>
-                <strong className="text-foreground">{recentScans.length}</strong>
+                <strong className="text-[#000000]">{recentScans.length}</strong>
               </div>
-              <div className="flex items-center justify-between rounded-3xl bg-white/90 px-4 py-4">
+              <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-4">
                 <span>Field analysis count</span>
-                <strong className="text-foreground">{recentScans.filter((scan) => scan.type === "Field Analysis").length}</strong>
+                <strong className="text-[#000000]">{recentScans.filter((scan) => scan.type === "Field Analysis").length}</strong>
               </div>
-              <div className="flex items-center justify-between rounded-3xl bg-white/90 px-4 py-4">
+              <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-4">
                 <span>Disease scans</span>
-                <strong className="text-foreground">{recentScans.filter((scan) => scan.type === "Disease Scan").length}</strong>
+                <strong className="text-[#000000]">{recentScans.filter((scan) => scan.type === "Disease Scan").length}</strong>
               </div>
             </div>
           </div>
 
-          <GlassCard className="rounded-3xl border border-slate-200/70 bg-slate-50/80 p-6">
+          <GlassCard className="rounded-2xl border border-black/[0.06] bg-[#fafafa] p-6">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-foreground">Download report</p>
-                <p className="mt-2 text-sm text-muted-foreground">Export your analysis history for sharing or record keeping.</p>
+                <p className="text-sm font-semibold text-[#000000]">Download report</p>
+                <p className="mt-2 text-sm text-[#6F6F6F]">Export your analysis history for sharing or record keeping.</p>
               </div>
               <Button variant="secondary" onClick={downloadReport} size="md">
                 Download JSON
@@ -115,14 +115,14 @@ export default function ResultsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {recentScans.length ? (
             recentScans.slice(0, 6).map((scan) => (
-              <div key={scan.id} className="rounded-3xl border border-slate-200/70 bg-white/95 p-5">
-                <p className="text-sm font-semibold text-foreground">{scan.type}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{scan.summary}</p>
-                <p className="mt-3 text-xs text-muted-foreground">{new Date(scan.date).toLocaleString()}</p>
+              <div key={scan.id} className="rounded-2xl border border-black/[0.06] bg-white p-5">
+                <p className="text-sm font-semibold text-[#000000]">{scan.type}</p>
+                <p className="mt-2 text-sm text-[#6F6F6F]">{scan.summary}</p>
+                <p className="mt-3 text-xs text-[#6F6F6F]">{new Date(scan.date).toLocaleString()}</p>
               </div>
             ))
           ) : (
-            <div className="rounded-3xl border border-slate-200/70 bg-white/95 p-6 text-sm text-muted-foreground">
+            <div className="rounded-2xl border border-black/[0.06] bg-white p-6 text-sm text-[#6F6F6F]">
               No scan history yet. Run a field, disease, or fertilizer analysis to populate this section.
             </div>
           )}

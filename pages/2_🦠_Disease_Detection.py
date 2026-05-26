@@ -123,16 +123,9 @@ def main():
         
         pesticides = get_pesticide_recommendation(disease)
         
-        for i, pesticide in enumerate(pesticides[:3], 1):
-            st.write(f"**{i}. {pesticide['name']}**")
-            st.write(f"- Type: {pesticide['type']}")
-            st.write(f"- Dosage: {pesticide['dosage']}")
-            
-            col_p1, col_p2 = st.columns(2)
-            with col_p1:
-                st.write(f"- Application: {pesticide['application']}")
-            with col_p2:
-                st.write(f"- Interval: {pesticide['interval']}")
+        for i, pesticide_name in enumerate(pesticides[:3], 1):
+            st.write(f"**{i}. {pesticide_name}**")
+            st.write("- Application: Follow product label instructions")
             st.divider()
         
         st.markdown("---")
@@ -144,7 +137,7 @@ def main():
                 disease,
                 f"{confidence*100:.1f}%",
                 "High" if confidence > 0.7 else "Medium" if confidence > 0.5 else "Low",
-                pesticides[0]["name"] if pesticides else "Unknown",
+                pesticides[0] if pesticides else "Unknown",
             ]
         }
         

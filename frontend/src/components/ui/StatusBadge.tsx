@@ -6,9 +6,9 @@ interface StatusBadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variants = {
-  success: "bg-secondary/15 text-secondary border border-secondary/20",
-  warning: "bg-[#F6A33E]/15 text-[#8B4E0B] border border-[#F6A33E]/20",
-  neutral: "bg-slate-100 text-foreground/80 border border-slate-200",
+  success: "bg-black/5 text-[#000000] border border-black/10",
+  warning: "bg-amber-50 text-amber-800 border border-amber-200/50",
+  neutral: "bg-[#f5f5f5] text-[#6F6F6F] border border-black/5",
 };
 
 export function StatusBadge({ variant = "neutral", className, children, ...props }: StatusBadgeProps) {

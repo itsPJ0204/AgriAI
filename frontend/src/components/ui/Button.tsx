@@ -15,12 +15,11 @@ export interface ButtonProps extends Omit<HTMLMotionProps<"button">, 'ref' | 'ch
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', isLoading, children, disabled, ...props }, ref) => {
     
-    // Style configurations for smooth enterprise UI
     const variants = {
-      primary: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
-      secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/90 shadow-sm",
-      outline: "border border-primary/20 bg-transparent hover:bg-primary/5 text-primary",
-      ghost: "bg-transparent hover:bg-black/5 text-foreground"
+      primary: "bg-[#000000] text-white hover:bg-[#1a1a1a] shadow-sm",
+      secondary: "bg-[#000000] text-white hover:bg-[#1a1a1a] shadow-sm",
+      outline: "border-2 border-[#000000] bg-transparent hover:bg-black/5 text-[#000000]",
+      ghost: "bg-transparent hover:bg-black/5 text-[#000000]"
     }
 
     const sizes = {
@@ -33,8 +32,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <motion.button
         ref={ref}
         whileTap={{ scale: disabled || isLoading ? 1 : 0.98 }}
+        whileHover={{ scale: disabled || isLoading ? 1 : 1.03 }}
         className={cn(
-          "inline-flex items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary disabled:pointer-events-none disabled:opacity-50",
+          "inline-flex items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 disabled:pointer-events-none disabled:opacity-50",
           variants[variant],
           sizes[size],
           className

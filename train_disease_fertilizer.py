@@ -19,8 +19,8 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, classification_report
-from tensorflow.keras.applications import MobileNetV2
-from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
+from tensorflow.keras.applications import ResNet50
+from tensorflow.keras.applications.resnet50 import preprocess_input
 from tensorflow.keras.layers import Dense, Dropout, GlobalAveragePooling2D
 from tensorflow.keras.models import Model
 from tensorflow.keras.optimizers import Adam
@@ -30,7 +30,7 @@ from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint
 import config
 
 DEFAULT_DISEASE_ROOT = os.path.join(config.PROJECT_DIR, "RiceDiseaseDataset")
-DEFAULT_FERTILIZER_CSV = os.path.join(config.PROJECT_DIR, "Fertilizer Prediction.csv")
+DEFAULT_FERTILIZER_CSV = os.path.join(config.PROJECT_DIR, "fertilizer_recommendation.csv")
 
 
 def ensure_dir(path):
@@ -41,11 +41,11 @@ def train_disease_model(
     data_dir: str = None,
     output_path: str = None,
     img_size: tuple = (224, 224),
-    batch_size: int = 16,
-    epochs: int = 25,
+    batch_size: int = 8,
+    epochs: int = 60,
 ):
     if output_path is None:
-        output_path = os.path.join(config.SAVED_MODEL_DIR, "disease_model.h5")
+        output_path = os.path.join(config.SAVED_MODEL_DIR, "rice_disease_resnet50_final.keras")
     if data_dir is None:
         data_dir = DEFAULT_DISEASE_ROOT
 
@@ -58,15 +58,19 @@ def train_disease_model(
             " Expected subfolders: train and validation."
         )
 
+    # ----- Aggressive augmentation for small dataset -----
     train_gen = ImageDataGenerator(
         preprocessing_function=preprocess_input,
-        rotation_range=40,
-        width_shift_range=0.18,
-        height_shift_range=0.18,
-        shear_range=0.18,
-        zoom_range=0.22,
+        rotation_range=90,
+        width_shift_range=0.25,
+        height_shift_range=0.25,
+        shear_range=0.2,
+        zoom_range=0.3,
         horizontal_flip=True,
-        fill_mode="nearest",
+        vertical_flip=True,
+        brightness_range=[0.7, 1.3],
+        channel_shift_range=30.0,
+        fill_mode="reflect",
     )
 
     val_gen = ImageDataGenerator(preprocessing_function=preprocess_input)
@@ -94,45 +98,64 @@ def train_disease_model(
     for label, idx in train_flow.class_indices.items():
         class_names[idx] = label
 
-    base = MobileNetV2(weights="imagenet", include_top=False, input_shape=(*img_size, 3))
+    # ----- Compute class weights to counter imbalance -----
+    from sklearn.utils.class_weight import compute_class_weight
+    class_weights_arr = compute_class_weight(
+        class_weight="balanced",
+        classes=np.arange(num_classes),
+        y=train_flow.classes,
+    )
+    class_weight_dict = {i: w for i, w in enumerate(class_weights_arr)}
+    print(f"[INFO] Class names: {class_names}")
+    print(f"[INFO] Class weights: {class_weight_dict}")
+
+    # ----- Simple head to avoid overfitting on small data -----
+    base = ResNet50(weights="imagenet", include_top=False, input_shape=(*img_size, 3))
     base.trainable = False
 
     out = base.output
     out = GlobalAveragePooling2D()(out)
-    out = Dropout(0.5)(out)
-    out = Dense(256, activation="relu")(out)
-    out = Dropout(0.4)(out)
-    out = Dense(128, activation="relu")(out)
-    out = Dropout(0.2)(out)
+    out = Dropout(0.3)(out)
+    from tensorflow.keras.regularizers import l2
+    out = Dense(64, activation="relu", kernel_regularizer=l2(1e-4))(out)
+    out = Dropout(0.3)(out)
     out = Dense(num_classes, activation="softmax")(out)
 
     model = Model(inputs=base.input, outputs=out)
     model.compile(
-        optimizer=Adam(learning_rate=1e-4),
+        optimizer=Adam(learning_rate=5e-4),
         loss="categorical_crossentropy",
         metrics=["accuracy"],
     )
 
     ensure_dir(config.SAVED_MODEL_DIR)
-    checkpoint_path = os.path.join(config.SAVED_MODEL_DIR, "disease_model.best.h5")
+    checkpoint_path = os.path.join(config.SAVED_MODEL_DIR, "disease_model.best.keras")
+
+    from tensorflow.keras.callbacks import ReduceLROnPlateau
 
     callbacks = [
-        EarlyStopping(monitor="val_loss", patience=4, restore_best_weights=True, verbose=1),
+        EarlyStopping(monitor="val_loss", patience=10, restore_best_weights=True, verbose=1),
         ModelCheckpoint(checkpoint_path, monitor="val_loss", save_best_only=True, verbose=1),
+        ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=4, min_lr=1e-7, verbose=1),
     ]
 
-    initial_epochs = min(8, epochs)
+    # Phase 1: Train head only
+    initial_epochs = min(25, epochs)
+    print(f"\n[INFO] Phase 1: Training head only for {initial_epochs} epochs...")
     history = model.fit(
         train_flow,
         validation_data=val_flow,
         epochs=initial_epochs,
         callbacks=callbacks,
+        class_weight=class_weight_dict,
         verbose=1,
     )
 
+    # Phase 2: Fine-tune the top ResNet50 layers
     if epochs > initial_epochs:
         base.trainable = True
-        fine_tune_at = len(base.layers) - 50
+        # Only unfreeze the last ~30 layers (conv5 block)
+        fine_tune_at = len(base.layers) - 30
         for layer in base.layers[:fine_tune_at]:
             layer.trainable = False
         for layer in base.layers[fine_tune_at:]:
@@ -144,13 +167,14 @@ def train_disease_model(
             metrics=["accuracy"],
         )
 
-        print("\n[INFO] Fine-tuning the top MobileNetV2 layers...")
+        print(f"\n[INFO] Phase 2: Fine-tuning top ResNet50 layers for {epochs - initial_epochs} epochs...")
         fine_tune_epochs = epochs - initial_epochs
         history_fine = model.fit(
             train_flow,
             validation_data=val_flow,
             epochs=fine_tune_epochs,
             callbacks=callbacks,
+            class_weight=class_weight_dict,
             verbose=1,
         )
 
@@ -159,32 +183,63 @@ def train_disease_model(
 
     val_metrics = model.evaluate(val_flow, verbose=1)
     val_loss, val_acc = val_metrics[0], val_metrics[1] if len(val_metrics) > 1 else None
-    print(f"✔ Validation metrics: Loss={val_loss:.4f}, Accuracy={val_acc:.4f}" if val_acc is not None else f"✔ Validation metrics: {val_metrics}")
+    print(f"[OK] Validation metrics: Loss={val_loss:.4f}, Accuracy={val_acc:.4f}" if val_acc is not None else f"[OK] Validation metrics: {val_metrics}")
 
     preds = model.predict(val_flow, verbose=0)
     y_pred = np.argmax(preds, axis=1)
     y_true = val_flow.classes
 
     print("\n=== Disease Validation Report ===")
+    clf_report = classification_report(y_true, y_pred, target_names=class_names, zero_division=0, output_dict=True)
     print(classification_report(y_true, y_pred, target_names=class_names, zero_division=0))
     if val_acc is not None:
-        print(f"✔ Final disease model validation accuracy: {val_acc:.4f}")
+        print(f"[OK] Final disease model validation accuracy: {val_acc:.4f}")
+        
+    # Generate Confusion Matrix
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import seaborn as sns
+        from sklearn.metrics import confusion_matrix
+        
+        cm = confusion_matrix(y_true, y_pred)
+        plt.figure(figsize=(10, 8))
+        sns.heatmap(cm, annot=True, fmt="d", cmap="Blues",
+                    xticklabels=class_names, yticklabels=class_names)
+        plt.title("Disease Model Confusion Matrix")
+        plt.ylabel("True Label")
+        plt.xlabel("Predicted Label")
+        plt.xticks(rotation=45, ha='right')
+        plt.tight_layout()
+        
+        os.makedirs(config.FIGURES_DIR, exist_ok=True)
+        plt.savefig(os.path.join(config.SAVED_MODEL_DIR, "confusion_matrix.png"), dpi=300)
+        plt.close()
+    except Exception as e:
+        print(f"[WARNING] Could not generate disease confusion matrix plot: {e}")
+    
+    # Export metrics to JSON
+    os.makedirs(config.RESULTS_DIR, exist_ok=True)
+    import json
+    with open(os.path.join(config.RESULTS_DIR, "disease_metrics.json"), "w") as f:
+        json.dump(clf_report, f, indent=4)
 
     model.save(output_path)
-    print(f"✔ Disease model saved to {output_path}")
+    print(f"[OK] Disease model saved to {output_path}")
 
     if output_path.endswith(".h5"):
         keras_output = output_path[:-3] + ".keras"
         try:
             model.save(keras_output)
-            print(f"✔ Disease model also saved to native Keras format: {keras_output}")
+            print(f"[OK] Disease model also saved to native Keras format: {keras_output}")
         except Exception:
             pass
 
     classes_path = os.path.join(config.SAVED_MODEL_DIR, "disease_classes.pkl")
     with open(classes_path, "wb") as f:
         pickle.dump(train_flow.class_indices, f)
-    print(f"✔ Disease class indices saved to {classes_path}")
+    print(f"[OK] Disease class indices saved to {classes_path}")
 
     return model, train_flow.class_indices, history.history
 
@@ -208,32 +263,34 @@ def train_fertilizer_model(
     df.columns = df.columns.str.strip()
 
     feature_columns = [
-        "Temparature",
-        "Humidity",
+        "Temperature",
         "Moisture",
-        "Soil Type",
-        "Crop Type",
+        "Rainfall",
+        "PH",
         "Nitrogen",
-        "Potassium",
         "Phosphorous",
+        "Potassium",
+        "Carbon",
+        "Soil",
+        "Crop"
     ]
 
     for col in feature_columns:
         if col not in df.columns:
             raise ValueError(f"Required fertilizer feature missing: {col}")
 
-    target_col = "Fertilizer Name"
+    target_col = "Fertilizer"
     if target_col not in df.columns:
-        raise ValueError("Fertilizer label column not found: Fertilizer Name")
+        raise ValueError("Fertilizer label column not found: Fertilizer")
 
     X = df[feature_columns].copy()
     y = df[target_col].astype(str).copy()
 
     soil_encoder = LabelEncoder()
-    X["Soil Type"] = soil_encoder.fit_transform(X["Soil Type"].astype(str))
+    X["Soil"] = soil_encoder.fit_transform(X["Soil"].astype(str))
 
     crop_encoder = LabelEncoder()
-    X["Crop Type"] = crop_encoder.fit_transform(X["Crop Type"].astype(str))
+    X["Crop"] = crop_encoder.fit_transform(X["Crop"].astype(str))
 
     scaler = StandardScaler().fit(X)
     X_scaled = scaler.transform(X)
@@ -253,21 +310,45 @@ def train_fertilizer_model(
         bootstrap=True,
         class_weight="balanced_subsample",
         random_state=42,
-        n_jobs=-1,
+        n_jobs=1,
     )
 
-    cv_scores = cross_val_score(model, X_scaled, y_enc, cv=5, scoring="accuracy", n_jobs=-1)
-    balanced_scores = cross_val_score(model, X_scaled, y_enc, cv=5, scoring="balanced_accuracy", n_jobs=-1)
-    print(f"✔ Fertilizer cross-validation accuracy: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
-    print(f"✔ Fertilizer cross-validation balanced accuracy: {balanced_scores.mean():.4f} ± {balanced_scores.std():.4f}")
+    cv_scores = cross_val_score(model, X_scaled, y_enc, cv=5, scoring="accuracy", n_jobs=1)
+    balanced_scores = cross_val_score(model, X_scaled, y_enc, cv=5, scoring="balanced_accuracy", n_jobs=1)
+    print(f"[OK] Fertilizer cross-validation accuracy: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
+    print(f"[OK] Fertilizer cross-validation balanced accuracy: {balanced_scores.mean():.4f} ± {balanced_scores.std():.4f}")
 
     model.fit(X_train, y_train)
     y_pred = model.predict(X_test)
     acc = accuracy_score(y_test, y_pred)
 
-    print(f"✔ Fertilizer test accuracy: {acc:.4f}")
+    print(f"[OK] Fertilizer test accuracy: {acc:.4f}")
     print("\n=== Fertilizer Validation Report ===")
+    clf_report = classification_report(y_test, y_pred, target_names=le.classes_, zero_division=0, output_dict=True)
     print(classification_report(y_test, y_pred, target_names=le.classes_, zero_division=0))
+    
+    # Feature Importances Plot
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    
+    importances = model.feature_importances_
+    indices = np.argsort(importances)
+    plt.figure(figsize=(10, 6))
+    plt.title("Fertilizer Model Feature Importances")
+    plt.barh(range(len(indices)), importances[indices], color='b', align='center')
+    plt.yticks(range(len(indices)), [feature_columns[i] for i in indices])
+    plt.xlabel('Relative Importance')
+    plt.tight_layout()
+    os.makedirs(config.FIGURES_DIR, exist_ok=True)
+    plt.savefig(os.path.join(config.FIGURES_DIR, "fertilizer_feature_importances.png"), dpi=300)
+    plt.close()
+    
+    # Export metrics
+    import json
+    os.makedirs(config.RESULTS_DIR, exist_ok=True)
+    with open(os.path.join(config.RESULTS_DIR, "fertilizer_metrics.json"), "w") as f:
+        json.dump(clf_report, f, indent=4)
 
     ensure_dir(config.SAVED_MODEL_DIR)
     with open(output_path, "wb") as f:
@@ -282,7 +363,7 @@ def train_fertilizer_model(
             },
             f,
         )
-    print(f"✔ Fertilizer model saved to {output_path}")
+    print(f"[OK] Fertilizer model saved to {output_path}")
 
     return model, scaler, le, {"accuracy": acc}
 

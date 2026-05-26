@@ -2,121 +2,251 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Leaf, Sparkles, Droplet } from "lucide-react";
+import { Leaf, Sparkles, Droplet, Activity, ArrowRight } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { SectionHeader } from "@/components/ui/SectionHeader";
-import { Button } from "@/components/ui/Button";
 import { useMetadata } from "@/lib/api-hooks";
+import { useModeStore } from "@/lib/store";
+import { useState, useEffect, useRef, useCallback } from "react";
 
 export default function Home() {
   const { data: metadata, isLoading, isError } = useMetadata();
+  const { mode } = useModeStore();
+  const [mounted, setMounted] = useState(false);
+
+  // Video refs for seamless fade loop
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoOpacity, setVideoOpacity] = useState(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Custom fade-in/fade-out loop logic
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let animFrameId: number;
+
+    const monitorPlayback = () => {
+      if (!video.duration || video.paused) {
+        animFrameId = requestAnimationFrame(monitorPlayback);
+        return;
+      }
+
+      const currentTime = video.currentTime;
+      const duration = video.duration;
+      const fadeInDuration = 0.5;
+      const fadeOutDuration = 0.5;
+
+      if (currentTime < fadeInDuration) {
+        // Fade in over first 0.5s
+        setVideoOpacity(currentTime / fadeInDuration);
+      } else if (currentTime > duration - fadeOutDuration) {
+        // Fade out over last 0.5s
+        const remaining = duration - currentTime;
+        setVideoOpacity(remaining / fadeOutDuration);
+      } else {
+        setVideoOpacity(1);
+      }
+
+      animFrameId = requestAnimationFrame(monitorPlayback);
+    };
+
+    const handleEnded = () => {
+      setVideoOpacity(0);
+      setTimeout(() => {
+        if (video) {
+          video.currentTime = 0;
+          video.play().catch(() => {});
+        }
+      }, 100);
+    };
+
+    video.addEventListener("ended", handleEnded);
+    animFrameId = requestAnimationFrame(monitorPlayback);
+
+    // Start playback
+    video.play().catch(() => {});
+
+    return () => {
+      cancelAnimationFrame(animFrameId);
+      video.removeEventListener("ended", handleEnded);
+    };
+  }, []);
+
+  const isResearcher = mounted && mode === "researcher";
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-14 px-6 py-12 xl:px-10">
-      <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
-        <motion.section
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: "easeOut" }}
-          className="space-y-6"
-        >
-          <p className="inline-flex rounded-full bg-secondary/10 px-4 py-2 text-sm font-semibold uppercase tracking-[0.24em] text-secondary">
-            Farm intelligence
-          </p>
-          <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-            AI-powered crop health & farming insights for real field decisions.
-          </h1>
-          <p className="max-w-2xl text-base leading-8 text-muted-foreground sm:text-lg">
-            AgriAI is built for farmers, agronomists, and field teams who need dependable analysis, disease detection, and fertilizer planning without unnecessary complexity.
-          </p>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <Link href="/dashboard">
-              <Button size="lg" variant="secondary">
-                Start Analysis
-              </Button>
-            </Link>
-            <Link href="/help" className="inline-flex items-center text-sm font-medium text-foreground/80 transition hover:text-foreground">
-              Learn how it works
-            </Link>
-          </div>
-        </motion.section>
+    <div className="relative min-h-screen w-full overflow-hidden bg-white">
+      {/* ── Video Background ── */}
+      <div
+        className="absolute z-0"
+        style={{
+          top: "300px",
+          inset: "auto 0 0 0",
+          position: "absolute",
+        }}
+      >
+        <video
+          ref={videoRef}
+          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260328_083109_283f3553-e28f-428b-a723-d639c617eb2b.mp4"
+          muted
+          playsInline
+          preload="auto"
+          className="h-full w-full object-cover"
+          style={{
+            opacity: videoOpacity,
+            transition: "opacity 0.1s linear",
+          }}
+        />
+        {/* Gradient overlays on video */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white via-transparent to-white" />
+      </div>
 
+      {/* ── Hero Section ── */}
+      <section
+        className="relative z-10 flex flex-col items-center justify-center text-center px-6 pb-40"
+        style={{ paddingTop: "calc(8rem - 75px)" }}
+      >
+        {/* Headline */}
+        <h1 className="animate-fade-rise font-display text-5xl sm:text-7xl md:text-8xl font-normal max-w-7xl" style={{ lineHeight: 0.95, letterSpacing: "-2.46px", color: "#000000" }}>
+          {isResearcher ? (
+            <>
+              Beyond data, we reveal{" "}
+              <em className="text-[#6F6F6F]">the patterns.</em>
+            </>
+          ) : (
+            <>
+              Beyond the soil, we grow{" "}
+              <em className="text-[#6F6F6F]">the future.</em>
+            </>
+          )}
+        </h1>
+
+        {/* Description */}
+        <p className="animate-fade-rise-delay text-base sm:text-lg max-w-2xl mt-8 leading-relaxed text-[#6F6F6F]">
+          {isResearcher
+            ? "Empowering researchers with hyperspectral 3D CNN architectures, 5-fold CV metrics, and interpretable crop health analytics for deep scientific work."
+            : "AI-powered crop health, disease detection, and fertilizer intelligence. Built for farmers, agronomists, and field teams who need dependable analysis without complexity."}
+        </p>
+
+        {/* CTA */}
+        <Link href={isResearcher ? "/research" : "/dashboard"}>
+          <button className="animate-fade-rise-delay-2 rounded-full bg-[#000000] px-14 py-5 text-base font-medium text-white mt-12 transition-transform hover:scale-[1.03] active:scale-[0.98]">
+            Begin Journey
+          </button>
+        </Link>
+      </section>
+
+      {/* ── Feature Cards Section ── */}
+      <section className="relative z-10 mx-auto max-w-7xl px-6 pb-24">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <motion.div
+            initial={{ opacity: 1, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+          >
+            <Link href="/analyze-field">
+              <GlassCard className="group space-y-4 cursor-pointer transition-all hover:shadow-lg hover:-translate-y-1">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/5">
+                    <Leaf className="h-5 w-5 text-[#000000]" />
+                  </div>
+                  <h3 className="font-display text-xl text-[#000000]">Field Analysis</h3>
+                </div>
+                <p className="text-sm leading-7 text-[#6F6F6F]">
+                  Transform spectral inputs into crop health readings, NDVI assessments, and actionable field intelligence.
+                </p>
+                <div className="flex items-center gap-2 text-sm font-medium text-[#000000] group-hover:gap-3 transition-all">
+                  Analyze now <ArrowRight className="h-4 w-4" />
+                </div>
+              </GlassCard>
+            </Link>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 1, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+          >
+            <Link href="/detect-disease">
+              <GlassCard className="group space-y-4 cursor-pointer transition-all hover:shadow-lg hover:-translate-y-1">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/5">
+                    <Activity className="h-5 w-5 text-[#000000]" />
+                  </div>
+                  <h3 className="font-display text-xl text-[#000000]">Disease Detection</h3>
+                </div>
+                <p className="text-sm leading-7 text-[#6F6F6F]">
+                  Upload a leaf photo and instantly identify disease, confidence scores, and pesticide recommendations.
+                </p>
+                <div className="flex items-center gap-2 text-sm font-medium text-[#000000] group-hover:gap-3 transition-all">
+                  Detect now <ArrowRight className="h-4 w-4" />
+                </div>
+              </GlassCard>
+            </Link>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 1, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+          >
+            <Link href="/recommend-fertilizer">
+              <GlassCard className="group space-y-4 cursor-pointer transition-all hover:shadow-lg hover:-translate-y-1">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/5">
+                    <Droplet className="h-5 w-5 text-[#000000]" />
+                  </div>
+                  <h3 className="font-display text-xl text-[#000000]">Fertilizer Planning</h3>
+                </div>
+                <p className="text-sm leading-7 text-[#6F6F6F]">
+                  Get soil-driven NPK recommendations and application plans tailored to your crop and field conditions.
+                </p>
+                <div className="flex items-center gap-2 text-sm font-medium text-[#000000] group-hover:gap-3 transition-all">
+                  Plan now <ArrowRight className="h-4 w-4" />
+                </div>
+              </GlassCard>
+            </Link>
+          </motion.div>
+        </div>
+
+        {/* Stats Row */}
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: "easeOut", delay: 0.05 }}
-          className="rounded-[2rem] border border-slate-200/70 bg-white/80 p-8 shadow-[0_20px_80px_-40px_rgba(15,61,46,0.18)]"
+          initial={{ opacity: 1, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.15 }}
+          className="mt-12 grid gap-6 lg:grid-cols-3"
         >
-          <p className="text-sm font-medium uppercase tracking-[0.24em] text-secondary">Field value</p>
-          <div className="mt-6 space-y-4">
-            <div className="flex items-center gap-4 rounded-3xl border border-slate-200/70 bg-slate-50/90 p-4">
-              <Leaf className="h-6 w-6 text-secondary" />
-              <div>
-                <p className="text-sm font-semibold text-foreground">Insights for every crop</p>
-                <p className="text-sm text-muted-foreground">{isLoading ? "Loading details..." : isError ? "Platform metadata unavailable" : `${metadata?.cropTypes.length ?? 0} crop types supported`}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 rounded-3xl border border-slate-200/70 bg-slate-50/90 p-4">
-              <Sparkles className="h-6 w-6 text-secondary" />
-              <div>
-                <p className="text-sm font-semibold text-foreground">Practical outputs</p>
-                <p className="text-sm text-muted-foreground">Live recommendations for disease detection and fertilizer planning.</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 rounded-3xl border border-slate-200/70 bg-slate-50/90 p-4">
-              <Droplet className="h-6 w-6 text-secondary" />
-              <div>
-                <p className="text-sm font-semibold text-foreground">Soil-aware results</p>
-                <p className="text-sm text-muted-foreground">Built around soil, moisture and nutrient intelligence.</p>
-              </div>
-            </div>
-          </div>
+          <GlassCard className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#6F6F6F]">Crop Types</p>
+            <p className="font-display text-4xl text-[#000000]">
+              {isLoading ? "..." : isError ? "—" : `${metadata?.cropTypes.length ?? 0}+`}
+            </p>
+            <p className="text-sm text-[#6F6F6F]">Supported crops with tailored analysis models.</p>
+          </GlassCard>
+
+          <GlassCard className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#6F6F6F]">Disease Models</p>
+            <p className="font-display text-4xl text-[#000000]">
+              {isLoading ? "..." : isError ? "—" : `${metadata?.supportedDiseases.length ?? 0}+`}
+            </p>
+            <p className="text-sm text-[#6F6F6F]">Detection workflows designed for field reliability.</p>
+          </GlassCard>
+
+          <GlassCard className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#6F6F6F]">Intelligence</p>
+            <p className="font-display text-4xl text-[#000000]">Real-time</p>
+            <p className="text-sm text-[#6F6F6F]">Live recommendations, mobile-ready, and responsive.</p>
+          </GlassCard>
         </motion.div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <GlassCard className="space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">What AgriAI does</p>
-          <div className="space-y-3 text-sm leading-7 text-muted-foreground">
-            <p>Transforms field inputs into crop health and soil recommendations that are easy to use in the next planting cycle.</p>
-            <p>Detects disease, evaluates plant stress, and connects insights with practical fertilizer decisions.</p>
-          </div>
-        </GlassCard>
-        <GlassCard className="space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">How it works</p>
-          <ul className="space-y-3 text-sm leading-7 text-muted-foreground">
-            <li className="rounded-3xl bg-slate-50 p-4">1. Submit field values or upload a leaf image.</li>
-            <li className="rounded-3xl bg-slate-50 p-4">2. AgriAI analyzes crop health, disease risk, and fertilizer needs.</li>
-            <li className="rounded-3xl bg-slate-50 p-4">3. Review results, save the scan, and download your report.</li>
-          </ul>
-        </GlassCard>
-        <GlassCard className="space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">Benefits</p>
-          <ul className="space-y-3 text-sm leading-7 text-muted-foreground">
-            <li className="rounded-3xl bg-slate-50 p-4">Increase yield with practical crop and soil insight.</li>
-            <li className="rounded-3xl bg-slate-50 p-4">Reduce cost by targeting treatment and fertilizer application.</li>
-            <li className="rounded-3xl bg-slate-50 p-4">Build trust with clear, farm-ready recommendations.</li>
-          </ul>
-        </GlassCard>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <GlassCard className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">Trusted metrics</p>
-          <p className="text-4xl font-semibold text-foreground">{isLoading ? "..." : isError ? "—" : `${metadata?.supportedDiseases.length ?? 0}+`}</p>
-          <p className="text-sm text-muted-foreground">Detection models and agricultural workflows designed for business use.</p>
-        </GlassCard>
-        <GlassCard className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">Designed for farmers</p>
-          <p className="text-4xl font-semibold text-foreground">Clear results</p>
-          <p className="text-sm text-muted-foreground">Straightforward language, step-by-step actions, and responsive performance on mobile.</p>
-        </GlassCard>
-        <GlassCard className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-secondary">Team-ready</p>
-          <p className="text-4xl font-semibold text-foreground">Reports</p>
-          <p className="text-sm text-muted-foreground">Download your analysis history for advisor reviews or farm records.</p>
-        </GlassCard>
-      </div>
+      </section>
     </div>
   );
 }
+

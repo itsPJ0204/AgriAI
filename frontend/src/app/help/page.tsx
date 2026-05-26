@@ -30,36 +30,42 @@ export default function HelpPage() {
         {helpTopics.map((topic) => (
           <GlassCard key={topic.title} className="space-y-4">
             <div className="flex items-center gap-3">
-              <BookOpen className="h-6 w-6 text-secondary" />
-              <h3 className="text-lg font-semibold text-foreground">{topic.title}</h3>
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/5">
+                <BookOpen className="h-5 w-5 text-[#000000]" />
+              </div>
+              <h3 className="font-display text-lg text-[#000000]">{topic.title}</h3>
             </div>
-            <p className="text-sm leading-7 text-muted-foreground">{topic.description}</p>
+            <p className="text-sm leading-7 text-[#6F6F6F]">{topic.description}</p>
           </GlassCard>
         ))}
       </div>
 
       <GlassCard className="space-y-6 p-8">
         <div className="flex items-center gap-4">
-          <Sparkles className="h-8 w-8 text-secondary" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/5">
+            <Sparkles className="h-5 w-5 text-[#000000]" />
+          </div>
           <div>
-            <p className="text-lg font-semibold text-foreground">Quick tips for field users</p>
-            <p className="text-sm text-muted-foreground">Follow these best practices to make each analysis count.</p>
+            <p className="font-display text-lg text-[#000000]">Quick tips for field users</p>
+            <p className="text-sm text-[#6F6F6F]">Follow these best practices to make each analysis count.</p>
           </div>
         </div>
-        <ul className="grid gap-3 text-sm leading-7 text-muted-foreground sm:grid-cols-2">
-          <li className="rounded-3xl bg-slate-50 p-4">Use clean, well-lit images for disease detection to improve accuracy.</li>
-          <li className="rounded-3xl bg-slate-50 p-4">Keep NPK values up to date from your soil test reports.</li>
-          <li className="rounded-3xl bg-slate-50 p-4">Check the health score trend after each scan to catch problems early.</li>
-          <li className="rounded-3xl bg-slate-50 p-4">Download the report after field work to share with advisors and teams.</li>
+        <ul className="grid gap-3 text-sm leading-7 text-[#6F6F6F] sm:grid-cols-2">
+          <li className="rounded-2xl bg-[#fafafa] p-4">Use clean, well-lit images for disease detection to improve accuracy.</li>
+          <li className="rounded-2xl bg-[#fafafa] p-4">Keep NPK values up to date from your soil test reports.</li>
+          <li className="rounded-2xl bg-[#fafafa] p-4">Check the health score trend after each scan to catch problems early.</li>
+          <li className="rounded-2xl bg-[#fafafa] p-4">Download the report after field work to share with advisors and teams.</li>
         </ul>
       </GlassCard>
 
-      <GlassCard className="rounded-3xl border border-slate-200/70 bg-slate-50/80 p-8">
+      <GlassCard className="rounded-2xl border border-black/[0.06] bg-[#fafafa] p-8">
         <div className="flex items-start gap-4">
-          <ShieldCheck className="h-8 w-8 text-secondary" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/5">
+            <ShieldCheck className="h-5 w-5 text-[#000000]" />
+          </div>
           <div>
-            <p className="text-lg font-semibold text-foreground">Practical guidance, not jargon</p>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">All user flows are designed for on-farm decisions. If you are unsure about a result, use the latest field scan and compare recommendations before applying treatment.</p>
+            <p className="font-display text-lg text-[#000000]">Practical guidance, not jargon</p>
+            <p className="mt-2 text-sm leading-7 text-[#6F6F6F]">All user flows are designed for on-farm decisions. If you are unsure about a result, use the latest field scan and compare recommendations before applying treatment.</p>
           </div>
         </div>
       </GlassCard>

@@ -8,10 +8,10 @@ interface FormFieldProps {
 
 export function FormField({ label, hint, children }: FormFieldProps) {
   return (
-    <label className="grid gap-2 text-sm font-medium text-foreground/90">
+    <label className="grid gap-2 text-sm font-medium text-[#000000]">
       <span>{label}</span>
       {children}
-      {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+      {hint ? <span className="text-xs text-[#6F6F6F]">{hint}</span> : null}
     </label>
   );
 }

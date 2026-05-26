@@ -56,3 +56,11 @@ LABEL_ENCODER_PATH = os.path.join(SAVED_MODEL_DIR, "label_encoder.pkl")
 CUBE_OUTPUT_DIR      = os.path.join(SAVED_MODEL_DIR, "cube_outputs")
 CUBE_SPECTRAL_START  = 437    # start wavelength (nm) for cube extraction
 CUBE_SPECTRAL_END    = 1215   # end wavelength (nm) for cube extraction
+
+# ── Evaluation / Paper Figures ─────────────────────────────────────
+EVALUATION_DIR       = os.path.join(PROJECT_DIR, "evaluation")
+FIGURES_DIR          = os.path.join(EVALUATION_DIR, "figures")
+RESULTS_DIR          = os.path.join(EVALUATION_DIR, "results")
+
+# ── API ────────────────────────────────────────────────────────────
+API_VERSION          = "1.1.0"

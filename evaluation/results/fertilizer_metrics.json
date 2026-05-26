@@ -1,0 +1,75 @@
+{
+    "Balanced NPK Fertilizer": {
+        "precision": 0.9791666666666666,
+        "recall": 1.0,
+        "f1-score": 0.9894736842105263,
+        "support": 47.0
+    },
+    "Compost": {
+        "precision": 1.0,
+        "recall": 0.9821428571428571,
+        "f1-score": 0.990990990990991,
+        "support": 112.0
+    },
+    "DAP": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 316.0
+    },
+    "General Purpose Fertilizer": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 9.0
+    },
+    "Gypsum": {
+        "precision": 1.0,
+        "recall": 0.9375,
+        "f1-score": 0.967741935483871,
+        "support": 16.0
+    },
+    "Lime": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 54.0
+    },
+    "Muriate of Potash": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 98.0
+    },
+    "Organic Fertilizer": {
+        "precision": 0.9666666666666667,
+        "recall": 1.0,
+        "f1-score": 0.9830508474576272,
+        "support": 29.0
+    },
+    "Urea": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 46.0
+    },
+    "Water Retaining Fertilizer": {
+        "precision": 0.9950980392156863,
+        "recall": 1.0,
+        "f1-score": 0.9975429975429976,
+        "support": 203.0
+    },
+    "accuracy": 0.9967741935483871,
+    "macro avg": {
+        "precision": 0.994093137254902,
+        "recall": 0.9919642857142857,
+        "f1-score": 0.9928800455686012,
+        "support": 930.0
+    },
+    "weighted avg": {
+        "precision": 0.9968377082015601,
+        "recall": 0.9967741935483871,
+        "f1-score": 0.9967632561227175,
+        "support": 930.0
+    }
+}

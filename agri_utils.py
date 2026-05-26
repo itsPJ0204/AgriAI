@@ -25,36 +25,120 @@ from tensorflow.keras.layers import Dense as KerasDense
 
 DISEASE_PESTICIDE_MAP = {
     # Rice Diseases
-    "Bacterial Leaf Blight": ["Streptomycin", "Copper Oxychloride", "Tetracycline"],
-    "Leaf Scald": ["Copper Oxychloride", "Mancozeb", "Carbendazim"],
-    "Brown Spot": ["Mancozeb", "Carbendazim", "Propiconazole"],
-    "Leaf Blast": ["Tricyclazole", "Propiconazole", "Azoxystrobin"],
-    "Downy Mildew": ["Metalaxyl", "Mancozeb", "Zoxamide"],
-    "Sheath Blight": ["Tricyclazole", "Validamycin", "Propiconazole"],
-    "Sheath Rot": ["Carbendazim", "Propiconazole", "Tricyclazole"],
-    "False Smut": ["Mancozeb", "Carbendazim", "Propiconazole"],
-    "Stem Rot": ["Carbendazim", "Metalaxyl", "Thiram"],
-    "Narrow Brown Leaf Spot": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
-    "Tungro": ["Insecticide for vector control", "Dimethoate", "Imidacloprid"],
-    "Hispa": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
-    "Gundhi Bug": ["Cypermethrin", "Malathion", "Deltamethrin"],
-    "Whorl Maggot": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
-    "Stem Borer": ["Chlorpyrifos", "Deltamethrin", "Cypermethrin"],
+    "Bacterial Leaf Blight": {
+        "pesticides": ["Streptomycin", "Copper Oxychloride", "Tetracycline"],
+        "safety": "Wear a respirator and gloves. Avoid application near water sources."
+    },
+    "Leaf Scald": {
+        "pesticides": ["Copper Oxychloride", "Mancozeb", "Carbendazim"],
+        "safety": "Use protective clothing. Wash hands thoroughly after application."
+    },
+    "Brown Spot": {
+        "pesticides": ["Mancozeb", "Carbendazim", "Propiconazole"],
+        "safety": "Apply during calm weather to prevent drift. Wear eye protection."
+    },
+    "Leaf Blast": {
+        "pesticides": ["Tricyclazole", "Propiconazole", "Azoxystrobin"],
+        "safety": "Toxic to aquatic life. Keep away from ponds and streams."
+    },
+    "Downy Mildew": {
+        "pesticides": ["Metalaxyl", "Mancozeb", "Zoxamide"],
+        "safety": "Wear long sleeves and pants. Avoid inhaling mist."
+    },
+    "Sheath Blight": {
+        "pesticides": ["Tricyclazole", "Validamycin", "Propiconazole"],
+        "safety": "Store in a cool, dry place. Keep away from children."
+    },
+    "Sheath Rot": {
+        "pesticides": ["Carbendazim", "Propiconazole", "Tricyclazole"],
+        "safety": "Do not enter treated field for 24 hours without PPE."
+    },
+    "False Smut": {
+        "pesticides": ["Mancozeb", "Carbendazim", "Propiconazole"],
+        "safety": "Avoid contact with skin and eyes. Use a face shield."
+    },
+    "Stem Rot": {
+        "pesticides": ["Carbendazim", "Metalaxyl", "Thiram"],
+        "safety": "Wash contaminated clothing before reuse."
+    },
+    "Narrow Brown Leaf Spot": {
+        "pesticides": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
+        "safety": "Harmful if swallowed. Keep away from food and feed."
+    },
+    "Tungro": {
+        "pesticides": ["Insecticide for vector control", "Dimethoate", "Imidacloprid"],
+        "safety": "Highly toxic to bees. Do not apply while crops are blooming."
+    },
+    "Hispa": {
+        "pesticides": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
+        "safety": "Wear rubber gloves and boots. Do not eat or smoke during use."
+    },
+    "Gundhi Bug": {
+        "pesticides": ["Cypermethrin", "Malathion", "Deltamethrin"],
+        "safety": "Keep out of reach of children and domestic animals."
+    },
+    "Whorl Maggot": {
+        "pesticides": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
+        "safety": "Dispose of empty containers safely. Do not reuse."
+    },
+    "Stem Borer": {
+        "pesticides": ["Chlorpyrifos", "Deltamethrin", "Cypermethrin"],
+        "safety": "Toxic to fish. Avoid contaminating water bodies."
+    },
     
     # Common crop diseases
-    "Powdery Mildew": ["Sulfur", "Potassium Bicarbonate", "Trichoderma"],
-    "Rust": ["Copper Fungicide", "Mancozeb", "Propiconazole"],
-    "Septoria": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
-    "Anthracnose": ["Chlorothalonil", "Mancozeb", "Carbendazim"],
-    "Alternaria": ["Mancozeb", "Chlorothalonil", "Iprodione"],
-    "Early Blight": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
-    "Late Blight": ["Metalaxyl", "Mancozeb", "Chlorothalonil"],
-    "Gray Mold": ["Iprodione", "Vinclozolin", "Procymidone"],
-    "Root Rot": ["Metalaxyl", "Trichoderma", "Carbendazim"],
-    "Black Spot": ["Copper Oxychloride", "Mancozeb", "Sulfur"],
-    "Leaf Spot": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
-    "Healthy": ["No pesticide needed", "Regular monitoring", "Preventive care"],
-    "Unknown": ["Consult plant pathologist", "Manual inspection recommended", "Lab testing suggested"],
+    "Powdery Mildew": {
+        "pesticides": ["Sulfur", "Potassium Bicarbonate", "Trichoderma"],
+        "safety": "Sulfur can cause eye irritation. Wear goggles."
+    },
+    "Rust": {
+        "pesticides": ["Copper Fungicide", "Mancozeb", "Propiconazole"],
+        "safety": "Avoid prolonged skin contact. Wash exposed areas."
+    },
+    "Septoria": {
+        "pesticides": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
+        "safety": "Harmful if inhaled. Use in a well-ventilated area."
+    },
+    "Anthracnose": {
+        "pesticides": ["Chlorothalonil", "Mancozeb", "Carbendazim"],
+        "safety": "Do not contaminate water when disposing of equipment washwaters."
+    },
+    "Alternaria": {
+        "pesticides": ["Mancozeb", "Chlorothalonil", "Iprodione"],
+        "safety": "Wear chemical-resistant gloves during mixing and loading."
+    },
+    "Early Blight": {
+        "pesticides": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
+        "safety": "May cause allergic skin reaction. Wash thoroughly."
+    },
+    "Late Blight": {
+        "pesticides": ["Metalaxyl", "Mancozeb", "Chlorothalonil"],
+        "safety": "Follow REI (Restricted Entry Interval) strictly."
+    },
+    "Gray Mold": {
+        "pesticides": ["Iprodione", "Vinclozolin", "Procymidone"],
+        "safety": "Avoid breathing dust/spray. Use approved respiratory protection."
+    },
+    "Root Rot": {
+        "pesticides": ["Metalaxyl", "Trichoderma", "Carbendazim"],
+        "safety": "Store securely away from seeds and fertilizers."
+    },
+    "Black Spot": {
+        "pesticides": ["Copper Oxychloride", "Mancozeb", "Sulfur"],
+        "safety": "Use non-metallic containers for mixing."
+    },
+    "Leaf Spot": {
+        "pesticides": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
+        "safety": "Read the label carefully before application."
+    },
+    "Healthy": {
+        "pesticides": ["No pesticide needed", "Regular monitoring", "Preventive care"],
+        "safety": "No chemical application required. Maintain good farm hygiene."
+    },
+    "Unknown": {
+        "pesticides": ["Consult plant pathologist", "Manual inspection recommended", "Lab testing suggested"],
+        "safety": "Do not apply unknown chemicals without expert advice."
+    },
 }
 
 CROP_TYPES = [
@@ -80,9 +164,45 @@ FERTILIZER_CLASSES = [
 
 
 # ─────────────────────────────────────────────────────────────────────
-# Vegetation Index Computation
+# Vegetation Index & Dosage Computation
 # ─────────────────────────────────────────────────────────────────────
 
+def compute_gndvi(nir: float, green: float) -> float:
+    """Compute Green NDVI (GNDVI)."""
+    denominator = nir + green
+    if denominator == 0: return 0.0
+    return max(-1.0, min(1.0, (nir - green) / denominator))
+
+def compute_savi(nir: float, red: float) -> float:
+    """Compute Soil Adjusted Vegetation Index (SAVI) with L=0.5."""
+    denominator = nir + red + 0.5
+    if denominator == 0: return 0.0
+    return max(-1.0, min(1.0, 1.5 * (nir - red) / denominator))
+
+def calculate_fertilizer_dosage(fertilizer_name: str, area_acres: float) -> dict:
+    """Calculate practical bag counts and kg-per-acre for a given fertilizer."""
+    # Typical application rates (kg per acre) - standard approximations
+    rates = {
+        "Urea": 50,
+        "DAP": 40,
+        "Potash": 30,
+        "Ammonium Sulfate": 60,
+        "Ammonium Nitrate": 45,
+        "Zinc Sulphate": 10,
+    }
+    
+    # Default to 40 kg/acre if unknown
+    kg_per_acre = rates.get(fertilizer_name, 40)
+    total_kg = kg_per_acre * area_acres
+    bag_size_kg = 50.0
+    total_bags = total_kg / bag_size_kg
+    
+    return {
+        "kg_per_acre": kg_per_acre,
+        "total_kg": round(total_kg, 1),
+        "total_bags": round(total_bags, 1),
+        "bag_size_kg": bag_size_kg
+    }
 
 def compute_ndvi(nir: float, red: float) -> float:
     """
@@ -221,7 +341,7 @@ def load_disease_model(model_path: str = None):
     """
     base_dir = os.path.join(os.path.dirname(__file__), "saved_model")
     if model_path is None:
-        primary_path = os.path.join(base_dir, "disease_model.h5")
+        primary_path = os.path.join(base_dir, "rice_disease_resnet50_final.keras")
     else:
         primary_path = model_path
 
@@ -289,7 +409,6 @@ def load_disease_model(model_path: str = None):
             )
         class_names = None
         classes_path = os.path.join(base_dir, "disease_classes.pkl")
-        
         # Generate disease_classes.pkl if missing
         if not os.path.exists(classes_path):
             try:
@@ -298,8 +417,11 @@ def load_disease_model(model_path: str = None):
                 with open(classes_path, "wb") as f:
                     pickle.dump(class_indices_generated, f)
             except Exception:
-                pass  # Continue without class names if generation fails
+                class_names = None
         
+        if not os.path.exists(classes_path):
+            classes_path = os.path.join(base_dir, "disease_classes (1).pkl")
+            
         if os.path.exists(classes_path):
             try:
                 with open(classes_path, "rb") as f:
@@ -548,8 +670,9 @@ def predict_disease_from_image(model, image, class_names=None) -> dict:
             img = Image.open(image).convert("RGB")
 
         img = img.resize((224, 224))
-        img_array = np.array(img, dtype=np.float32) / 255.0
+        img_array = np.array(img, dtype=np.float32)
         img_array = img_array.reshape(1, 224, 224, 3)
+        img_array = keras.applications.resnet50.preprocess_input(img_array)
 
         output = model.predict(img_array, verbose=0)
         disease_idx = int(np.argmax(output[0]))
@@ -558,8 +681,12 @@ def predict_disease_from_image(model, image, class_names=None) -> dict:
         if class_names and len(class_names) == output.shape[1]:
             disease_name = class_names[disease_idx]
         else:
-            diseases = list(DISEASE_PESTICIDE_MAP.keys())[:10]
-            disease_name = diseases[disease_idx % len(diseases)]
+            # The model's output classes don't match the full 28-class list.
+            # E.g. a prototype model with 3 or 10 classes was loaded.
+            # We'll just map it to the mock fallback to ensure the UI can be tested,
+            # or explicitly label it as a prototype mapping.
+            disease_name = f"Prototype Class {disease_idx} (Needs retraining for all classes)"
+
 
         return {
             "disease": disease_name,
@@ -574,7 +701,7 @@ def predict_disease_from_image(model, image, class_names=None) -> dict:
         }
 
 
-def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, soil_type: str = None, temperature: float = None, humidity: float = None, moisture: float = None) -> dict:
+def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, soil_type: str = None, temperature: float = None, rainfall: float = None, ph: float = None, carbon: float = None, moisture: float = None) -> dict:
     """
     Predict fertilizer recommendation using a trained model.
     
@@ -587,7 +714,9 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
     crop : str or None - optional crop type
     soil_type : str or None - optional soil type
     temperature : float or None - optional temperature feature
-    humidity : float or None - optional humidity feature
+    rainfall : float or None - optional rainfall feature
+    ph : float or None - optional ph feature
+    carbon : float or None - optional carbon feature
     moisture : float or None - optional moisture feature
     
     Returns
@@ -627,7 +756,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
             label_encoder = model.get("label_encoder")
             crop_encoder = model.get("crop_encoder")
             soil_encoder = model.get("soil_encoder")
-            feature_columns = model.get("feature_columns", ["Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type", "Nitrogen", "Potassium", "Phosphorous"])
+            feature_columns = model.get("feature_columns", ["Temperature", "Moisture", "Rainfall", "PH", "Nitrogen", "Phosphorous", "Potassium", "Carbon", "Soil", "Crop"])
         else:
             model_obj = model
             scaler = None
@@ -644,7 +773,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
                 features.append(float(p))
             elif col.lower() in {"k", "potassium"}:
                 features.append(float(k))
-            elif col.lower() == "soil type":
+            elif col.lower() in ["soil type", "soil"]:
                 if soil_type is None or soil_encoder is None:
                     features.append(0.0)
                 else:
@@ -652,7 +781,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
                         features.append(float(soil_encoder.transform([soil_type])[0]))
                     except Exception:
                         features.append(0.0)
-            elif col.lower() == "crop type":
+            elif col.lower() in ["crop type", "crop"]:
                 if crop is None or crop_encoder is None:
                     features.append(0.0)
                 else:
@@ -660,10 +789,14 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
                         features.append(float(crop_encoder.transform([crop])[0]))
                     except Exception:
                         features.append(0.0)
-            elif col.lower() == "temperature" or col.lower() == "temparature":
+            elif col.lower() in ["temperature", "temparature"]:
                 features.append(float(temperature) if temperature is not None else 25.0)
-            elif col.lower() == "humidity":
-                features.append(float(humidity) if humidity is not None else 50.0)
+            elif col.lower() == "rainfall":
+                features.append(float(rainfall) if rainfall is not None else 100.0)
+            elif col.lower() == "ph":
+                features.append(float(ph) if ph is not None else 6.5)
+            elif col.lower() == "carbon":
+                features.append(float(carbon) if carbon is not None else 3.0)
             elif col.lower() == "moisture":
                 features.append(float(moisture) if moisture is not None else 30.0)
             else:
@@ -705,9 +838,9 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
 # ─────────────────────────────────────────────────────────────────────
 
 
-def get_pesticide_recommendation(disease_name: str) -> list:
+def get_pesticide_recommendation(disease_name: str) -> dict:
     """
-    Map disease name to recommended pesticides.
+    Map disease name to recommended pesticides and safety info.
     
     Parameters
     ----------
@@ -715,23 +848,26 @@ def get_pesticide_recommendation(disease_name: str) -> list:
     
     Returns
     -------
-    pesticides : list of recommended pesticides
+    dict with 'pesticides' list and 'safety' string
     """
     # Try exact match
     if disease_name in DISEASE_PESTICIDE_MAP:
         return DISEASE_PESTICIDE_MAP[disease_name]
     
     # Try case-insensitive match
-    for disease, pesticides in DISEASE_PESTICIDE_MAP.items():
+    for disease, info in DISEASE_PESTICIDE_MAP.items():
         if disease.lower() == disease_name.lower():
-            return pesticides
+            return info
     
     # Default if not found
-    return [
-        "Broad-spectrum fungicide",
-        "Consult plant pathologist",
-        "Lab testing recommended",
-    ]
+    return {
+        "pesticides": [
+            "Broad-spectrum fungicide",
+            "Consult plant pathologist",
+            "Lab testing recommended",
+        ],
+        "safety": "Do not apply any chemicals without confirming the disease."
+    }
 
 
 # ─────────────────────────────────────────────────────────────────────

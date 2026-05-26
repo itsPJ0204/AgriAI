@@ -1,46 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #fdfdfc;
-  --foreground: #0F3D2E;
-  
-  --primary: #0F3D2E;
-  --primary-foreground: #ffffff;
-  
-  --secondary: #6DBE45;
-  --secondary-foreground: #ffffff;
+/* ── Fonts ── */
 
-  --accent: rgba(109, 190, 69, 0.1);
-  --accent-foreground: #0F3D2E;
+:root {
+  /* Core palette */
+  --background: #FFFFFF;
+  --foreground: #000000;
+
+  --primary: #000000;
+  --primary-foreground: #FFFFFF;
+
+  --secondary: #000000;
+  --secondary-foreground: #FFFFFF;
+
+  --accent: rgba(0, 0, 0, 0.05);
+  --accent-foreground: #000000;
 
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
 
-  --glass-bg: rgba(255, 255, 255, 0.6);
-  --glass-border: rgba(15, 61, 46, 0.05);
-  
-  --muted: #f4f5f5;
-  --muted-foreground: #64748b;
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(0, 0, 0, 0.06);
+
+  --muted: #f5f5f5;
+  --muted-foreground: #6F6F6F;
 
   --radius: 16px;
+
+  /* Typography */
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  
+
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  
+
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
 
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  
+
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
 
@@ -48,45 +55,83 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 4px);
   --radius-sm: calc(var(--radius) - 8px);
+
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
+/* ── Base ── */
 body {
   background: var(--background);
   color: var(--foreground);
-  background-image: 
-    radial-gradient(at 0% 0%, rgba(109, 190, 69, 0.05) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(15, 61, 46, 0.03) 0px, transparent 50%);
-  background-attachment: fixed;
-  font-family: inherit;
+  font-family: var(--font-body);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Glassmorphism primitives */
+/* ── Display font utility ── */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+/* ── Glassmorphism primitives ── */
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--glass-border);
-  box-shadow: 0 4px 24px -4px rgba(15, 61, 46, 0.03), 0 0 1px rgba(15, 61, 46, 0.05); /* Soft enterprise shadows */
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    0 4px 24px -4px rgba(0, 0, 0, 0.06);
 }
 
 .glass-input {
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(15, 61, 46, 0.1);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.1);
   transition: all 0.2s ease-in-out;
 }
 
 .glass-input:focus {
   outline: none;
-  border-color: var(--secondary);
-  box-shadow: 0 0 0 3px rgba(109, 190, 69, 0.15);
+  border-color: #000000;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
   background: #ffffff;
 }
 
-/* Utilities */
+/* ── Animations ── */
+@keyframes fadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer utilities {
   .animate-in {
     animation: animateIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-fade-rise {
+    animation: fadeRise 0.8s ease-out forwards;
+  }
+
+  .animate-fade-rise-delay {
+    opacity: 0;
+    animation: fadeRise 0.8s ease-out 0.2s forwards;
+  }
+
+  .animate-fade-rise-delay-2 {
+    opacity: 0;
+    animation: fadeRise 0.8s ease-out 0.4s forwards;
   }
 }
 
@@ -100,3 +145,97 @@ body {
     transform: translateY(0);
   }
 }
+
+/* ── Selection ── */
+::selection {
+  background: rgba(0, 0, 0, 0.08);
+  color: #000000;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+/* ── Page Transition Dot-Grid Loader ── */
+.page-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: overlayFadeIn 0.2s ease-out forwards;
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dot-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.dot-row {
+  display: flex;
+  gap: 0.35em;
+  animation: dotRowOpacity 1.2s infinite ease-in-out;
+}
+
+.dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: #000000;
+  display: inline-block;
+  animation: dotColor 1.2s infinite ease-in-out;
+  filter: blur(0.5px);
+}
+
+/* Stagger each dot's animation via inline style animationDelay */
+@keyframes dotColor {
+  0%, 100% {
+    background: #000000;
+    filter: blur(0.5px);
+    transform: scale(1);
+  }
+  50% {
+    background: #6F6F6F;
+    filter: blur(1.5px);
+    transform: scale(1.15);
+  }
+}
+
+@keyframes dotRowOpacity {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
