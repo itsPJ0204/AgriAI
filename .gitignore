@@ -117,3 +117,4 @@ frontend/yarn-error.log*
 
 # Evaluation
 evaluation_results/
+*.keras
