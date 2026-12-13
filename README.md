@@ -1,220 +1,381 @@
-# 🌾 AgriAI — Agricultural Intelligence System
+# 🌾 AgriAI - Agricultural Intelligence System
 
-A comprehensive AI-powered agricultural monitoring and management system built with **FastAPI**, **Next.js**, **TensorFlow**, and **scikit-learn**. Integrates hyperspectral analysis, disease detection, and fertilizer recommendations for intelligent crop management. 
-
-AgriAI is designed with a **Dual-Mode Architecture** to serve both Farmers (PWA) and Researchers (Evaluation Dashboard).
+A comprehensive AI-powered agriculture platform combining hyperspectral crop analysis, leaf disease detection, fertilizer recommendation, crop yield prediction, and smart irrigation.
 
 ---
 
-## 📌 Overview
+## 🎯 Overview
 
-AgriAI is designed to help modern agriculture by providing intelligent crop monitoring and decision support using AI models.
+**AgriAI** integrates five AI modules into a single system:
 
-1. **🔬 Spectral Analysis Module** - Multi-task 3D CNN for crop type prediction and health assessment
-2. **🦠 Disease Detection Module** - CNN-based leaf disease classification with pesticide recommendations and safety guidance
-3. **🧪 Fertilizer Recommendation Module** - RandomForest-based nutrient analysis and scalable dosage calculation
+1. **🔬 Spectral Analysis** - multi-task 3D CNN for crop type and health classification from hyperspectral inputs.
+2. **🦠 Disease Detection** - CNN-based leaf disease classification with pesticide suggestions.
+3. **🧪 Fertilizer Recommendation** - RandomForest-based nutrient analysis and fertilizer guidance.
+4. **🌱 Crop Yield Prediction** - RandomForest/XGBoost regression for predicting crop yield from climate and farming inputs.
+5. **💧 Smart Irrigation** - ML + rule-engine irrigation scheduling with water amount and urgency estimates.
 
-The system features a progressive web app (PWA) frontend built in Next.js and a robust Python/FastAPI backend with a dedicated ML evaluation pipeline.
-
-The project focuses on improving agricultural decision-making through data-driven insights.
+This repository also includes a spatial hyperspectral cube pipeline for vegetation index maps and planned time-series prediction maps.
 
 ---
 
-# ✨ Key Features
+## 📋 Table of Contents
 
 - [Features](#features)
 - [System Requirements](#system-requirements)
 - [Installation](#installation)
-- [Project Structure](#project-structure)
 - [Quick Start](#quick-start)
+- [Project Structure](#project-structure)
 - [Datasets](#datasets)
-- [Model Details](#model-details)
-- [Evaluation Pipeline](#evaluation-pipeline)
+- [Usage Guide](#usage-guide)
+- [Model Setup & Loading](#model-setup--loading)
 - [API Reference](#api-reference)
+- [How It Works](#how-it-works)
+- [Implementation: Hyperspectral Cube Pipeline](#implementation-hyperspectral-cube-pipeline)
+- [Next Steps](#next-steps)
+- [Troubleshooting](#troubleshooting)
+- [Performance](#performance)
+- [Future Enhancements](#future-enhancements)
+- [License](#license)
+- [Contributors](#contributors)
+- [Support & Contact](#support--contact)
 
 ---
 
-# 🛠️ Tech Stack
+## ✨ Features
 
-### 🔬 Spectral Analysis
-- Soil NPK (Nitrogen, Phosphorus, Potassium) analysis
-- Spectral reflectance processing (NIR, Red, Red-Edge, Green)
-- **NDVI, NDRE, GNDVI, & SAVI** computation for vegetation health metrics
-- Multi-task crop classification (5+ crop types)
-- Health status assessment (Healthy/Unhealthy)
-
-### 🦠 Disease Detection
-- Leaf image upload and processing
-- Deep CNN-based disease classification (MobileNetV2)
-- Confidence scoring and risk assessment
-- Automated disease-to-pesticide mapping with specific safety protocols
-
-### 🧪 Fertilizer Recommendation
-- Soil nutrient level analysis
-- Crop-specific recommendations
-- Dynamic dosage calculations scaled by field area (acres)
-- Recommendation confidence scoring
-
-### 📊 Integrated Frontend & PWA
-- Progressive Web App (PWA) support for offline capability on mobile devices
-- **Farmer Mode**: Simplified workflow, direct actionable insights
-- **Researcher Mode**: Exposes raw confidence thresholds, inference bounds, and evaluation dashboard
-- Live integration with backend API
-- Built with Next.js, TailwindCSS, Zustand, and Framer Motion
+- Hyperspectral crop type classification and health assessment
+- NDVI / NDRE vegetation index computation
+- Leaf disease detection with treatment guidance
+- Fertilizer recommendation using soil and crop features
+- Crop yield prediction using climate, region, and farming data
+- Smart irrigation scheduling with water amount (mm, L/ha) estimates
+- Spatial cube generation and map-ready outputs
+- Multi-page Streamlit interface for analysis and reporting
 
 ---
 
-# 🧠 System Architecture
+## 🖥️ System Requirements
 
 ### Hardware
-- **CPU**: Dual-core or better (Intel i5/AMD Ryzen 5 recommended)
-- **RAM**: 8GB minimum
-- **GPU**: Optional but recommended for faster inference (NVIDIA/CUDA)
+- CPU: Dual-core or better
+- RAM: 4GB minimum (8GB recommended)
+- GPU: Optional for faster inference
+- Disk: 2GB free space
 
 ### Software
-- **Python**: 3.10+
-- **Node.js**: v18+ (for Next.js frontend)
-- **Package Managers**: pip, npm
+- Python 3.8+ (3.10 recommended)
+- pip or conda
+- Windows, macOS, or Linux
 
 ---
 
-# 📂 Project Structure
+## 📦 Installation
 
-```bash
+~~~bash
+cd ~\Downloads
 git clone <repository-url>
 cd AgriAI
-```
+~~~
 
-### 2. Setup Backend
-```bash
-# Create and activate virtual environment
+Create and activate a Python environment:
+
+~~~bash
 python -m venv venv
 venv\Scripts\activate  # Windows
-# source venv/bin/activate  # macOS/Linux
+source venv/bin/activate  # macOS/Linux
+~~~
 
-# Install dependencies
+Install dependencies:
+
+~~~bash
 pip install -r requirements.txt
-```
+~~~
 
-### 3. Setup Frontend
-```bash
-cd frontend
-npm install
-```
+Place pretrained models in saved_model/:
 
-### 4. Download Pre-trained Models
-Create a `saved_model/` folder in the project root and download these files:
-```
+~~~text
 saved_model/
-├── hyperspectral_3dcnn.h5      (Crop/Health prediction)
-├── disease_model.h5            (Disease detection)
-└── fertilizer_model.pkl        (Fertilizer recommendation)
-```
-
----
-
-## 📁 Project Structure
-
-```
-AgriAI/
-├── api.py                           # FastAPI Backend Server
-├── agri_utils.py                    # Core ML utilities & spectral calculations
-├── config.py                        # Configuration parameters
-├── evaluation/                      # Scientific Evaluation Pipeline
-│   ├── paper_metrics.py
-│   ├── plot_confusion_matrices.py
-│   ├── plot_roc_curves.py
-│   ├── ablation_study.py
-│   ├── gradcam_spectral.py
-│   └── generate_all_figures.py
-├── frontend/                        # Next.js Application
-│   ├── public/                      # PWA Manifest & Icons
-│   ├── src/
-│   │   ├── app/                     # Pages (analyze, detect, recommend, research)
-│   │   ├── components/              # UI Components
-│   │   ├── lib/                     # API hooks & Zustand store
-│   │   └── styles/                  # Tailwind CSS
-├── saved_model/                     # Pre-trained models
-├── requirements.txt                 # Backend dependencies
-└── README.md                        # Documentation
-```
+├── hyperspectral_3dcnn.h5
+├── disease_model.h5
+├── fertilizer_model.pkl
+├── yield_model.pkl
+└── irrigation_model.pkl
+~~~
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Run the Backend (FastAPI)
-Open a terminal in the root directory:
-```bash
+Run the Streamlit app:
+
+~~~bash
 venv\Scripts\activate
-uvicorn api:app --reload --port 8000
-```
-API runs on `http://localhost:8000`. API docs available at `http://localhost:8000/docs`.
+streamlit run app.py
+~~~
 
-### 2. Run the Frontend (Next.js)
-Open a new terminal in the `frontend` directory:
-```bash
-cd frontend
-npm run dev
-```
-App runs on `http://localhost:3000`.
+Open the browser at http://localhost:8501.
 
 ---
 
-## 🤖 Model Details
+## Run on Another Laptop
 
-### Module 1: Hyperspectral 3D CNN
-- **Input:** 131 spectral bands (reshaped to 3D cube)
-- **Architecture:** 3D Convolutions with independent Crop (5 classes) and Health (binary) classification heads.
-- **Labels:** Health labels derived via multi-index anomaly detection on 6 vegetation indices using Isolation Forest to prevent data leakage.
-- **Performance:** 92-96% (crop classification), 89-94% (health detection).
+To run the disease detection model on a different laptop, follow these steps:
 
-### Module 2: Disease Detection CNN
-- **Input:** 224×224×3 RGB images
-- **Architecture:** MobileNetV2 backbone (ImageNet) with a custom dense classification head.
+1. Copy the entire repository folder to the new laptop.
+2. Ensure the following files are present in `saved_model/`:
+   - `rice_disease_resnet50_final.keras`
+   - `disease_classes (1).pkl`
+   - `confusion_matrix.png` (optional, for reference)
+3. Create and activate a Python environment:
 
-### Module 3: Fertilizer RandomForest
-- **Input:** N, P, K, Temperature, Humidity, Moisture, Soil Type, Crop Type
-- **Architecture:** RandomForestClassifier (120 trees, balanced_subsample).
+~~~bash
+python -m venv venv
+venv\Scripts\activate  # Windows
+# or on macOS/Linux:
+# source venv/bin/activate
+~~~
 
----
+4. Install the required packages:
 
-## 📈 Evaluation Pipeline
+~~~bash
+pip install -r requirements.txt
+~~~
 
-AgriAI includes a full research-grade evaluation pipeline capable of generating figures suitable for academic papers. 
+5. Confirm the model can be loaded from Python:
 
-Run the complete pipeline:
-```bash
-python evaluation/generate_all_figures.py
-```
-**Outputs (saved to `evaluation_results/`):**
-- **5-Fold Cross Validation:** Comprehensive metrics across folds.
-- **Confusion Matrices:** For both models (disease, crop, etc).
-- **ROC Curves:** Multi-class ROC with AUC computation.
-- **Grad-CAM:** Spectral importance visualization for the CNN.
-- **Ablation Study:** Evaluates task performance when multi-task learning is removed.
+~~~python
+from agri_utils import load_disease_model
+info = load_disease_model()
+print(info['status'])
+print(info['path'])
+print(info['class_names'])
+~~~
 
----
+6. Run the Streamlit interface:
 
-## 🔗 API Reference
+~~~bash
+streamlit run app.py
+~~~
 
-The backend exposes a robust REST API powered by FastAPI. 
+7. In the app, open the **Disease Detection** page and upload a leaf image.
 
-Key Endpoints:
-- `GET /health` - System status and model loaded checks
-- `POST /analyze/hyperspectral` - 3D CNN dual-prediction
-- `POST /analyze/disease` - Image-based leaf disease classification
-- `POST /recommend/fertilizer` - Fertilizer recommendation with dynamic scaling
-- `GET /evaluation/metrics` - Benchmark retrieval for the Research Dashboard
-
-Full interactive API documentation is available at `/docs` when the backend is running.
+> Notes:
+> - The app now uses `saved_model/rice_disease_resnet50_final.keras` and `saved_model/disease_classes (1).pkl` for disease inference.
+> - If the notebook or laptop is missing required packages, reinstall using `pip install -r requirements.txt`.
 
 ---
 
-## 📝 License
+## �📁 Project Structure
 
-This project uses the USGS Hyperspectral Library of Agricultural Crops dataset. Please refer to the dataset's license for usage terms.
+~~~text
+AgriAI/
+├── app.py
+├── agri_utils.py
+├── config.py
+├── model.py
+├── train.py
+├── inference.py
+├── data_loader.py
+├── evaluate.py
+├── hyperspectral_cube.py
+├── train_disease_fertilizer.py
+├── smart_agriculture_pipeline.py
+├── requirements.txt
+├── README.md
+├── README (1).md
+├── saved_model/
+│   ├── hyperspectral_3dcnn.h5
+│   ├── disease_model.h5
+│   ├── fertilizer_model.pkl
+│   ├── yield_model.pkl
+│   ├── irrigation_model.pkl
+│   └── cube_outputs/
+└── pages/
+    ├── 1_📊_Spectral_Analysis.py
+    ├── 2_🦠_Disease_Detection.py
+    ├── 3_🧪_Fertilizer_Recommendation.py
+    ├── 4_🌱_Crop_Yield_Prediction.py
+    ├── 5_💧_Smart_Irrigation.py
+    ├── 6_📊_Dashboard_Results.py
+    └── 7_📚_Help_Documentation.py
+~~~
 
 ---
 
-**Built with ❤️ for sustainable agriculture**
+## Datasets
+
+- Hyperspectral Crop Dataset
+- Fertilizer Prediction Dataset
+- Rice Disease Image Dataset
+- [Crop Yield Prediction Dataset](https://www.kaggle.com/datasets/patelris/crop-yield-prediction-dataset) — `yield_df.csv`
+- [Crop Recommendation Dataset](https://www.kaggle.com/datasets/atharvaingle/crop-recommendation-dataset) — `Crop_recommendation.csv` (used for irrigation)
+
+---
+
+## Usage Guide
+
+### Spectral Analysis
+- Enter soil NPK values and reflectance bands
+- Compute NDVI / NDRE
+- Get crop type, health status, and vegetation metrics
+
+### Disease Detection
+- Upload leaf image
+- Receive disease class and confidence
+- Get pesticide or treatment suggestions
+
+### Fertilizer Recommendation
+- Supply soil/crop features
+- Receive fertilizer recommendation and application guidance
+
+### Crop Yield Prediction
+- Select crop type and region
+- Enter rainfall, temperature, and pesticide usage
+- Get predicted yield in hg/ha and tons/ha with rating
+
+### Smart Irrigation
+- Enter soil moisture, temperature, humidity, and rainfall
+- Select crop type, soil type, and growth stage
+- Receive irrigation action (Irrigate Now / Schedule / No Need), water amount (mm, L/ha), and urgency level
+
+---
+
+## Model Setup & Loading
+
+The app loads models automatically from `agri_utils.py`. If you need to verify:
+
+~~~python
+from agri_utils import load_disease_model, load_fertilizer_model
+
+disease_info = load_disease_model()
+print(disease_info)
+
+fert_info = load_fertilizer_model()
+print(fert_info)
+~~~
+
+---
+
+## API Reference
+
+~~~python
+from agri_utils import compute_ndvi, compute_ndre, predict_crop_and_health, predict_fertilizer
+~~~
+
+Use compute_ndvi and compute_ndre for vegetation indices, and predict_crop_and_health or predict_fertilizer for model inference.
+
+---
+
+## How It Works
+
+### Data Pipeline
+1. Download dataset via kagglehub
+2. Extract spectral band columns
+3. Derive health labels with anomaly detection
+4. Encode labels and normalize inputs
+5. Reshape data for 3D CNN training
+6. Train and evaluate models
+
+### Health Label Derivation
+Compute multiple vegetation indices including NDVI, NDRE, GNDVI, SAVI, MSI, and Red/NIR ratio, then use Isolation Forest to label unhealthy samples.
+
+---
+
+## Model Details
+
+### Spectral Analysis Model
+- Input: (1, 1, 131, 1)
+- 3D convolutional layers along spectral axis
+- Shared feature backbone with separate crop and health heads
+
+### Disease Detection Model
+- MobileNetV2 backbone
+- Leaf image classification with image augmentation
+
+### Fertilizer Recommendation Model
+- RandomForest classifier on soil and crop features
+
+### Crop Yield Prediction Model
+- RandomForest / GradientBoosting / XGBoost regressors
+- Input: Crop type, region, rainfall, temperature, pesticides, year
+- Output: Yield in hg/ha
+
+### Smart Irrigation Model
+- RandomForest classifier + rule-based water engine
+- Input: Crop, soil type, growth stage, temperature, humidity, moisture, rainfall, NPK, pH
+- Output: Irrigation class, water amount (mm), urgency, schedule
+
+---
+
+## Implementation: Hyperspectral Cube Pipeline
+
+This repository includes hyperspectral_cube.py, which converts tabular hyperspectral data into a simulated spatial cube and produces diagnostic visualizations.
+
+### Current Outputs
+- `hyperspectral_cube.npy`
+- `cube_metadata.npz`
+- `false_color_composite.png`
+- `single_band_heatmap.png`
+- `spectral_profile.png`
+
+---
+
+## Next Steps
+
+### Task 1 — Hyperspectral Cube ✅ Complete
+- Tabular data reshaped into an (H × W × Bands) cube
+
+### Task 2 — Vegetation Index Maps 🔲 Next
+- NDVI and NDRE heatmaps from the hyperspectral cube
+
+### Task 3 — Time-Series + Prediction Maps 🔲 Planned
+- Temporal NDVI trends
+- Spatial crop and health prediction maps
+
+---
+
+## Troubleshooting
+
+- If models are missing, put them in saved_model/
+- If Streamlit fails to start, try streamlit run app.py --server.port 8502
+- If image inference fails, use supported PNG/JPG input
+
+---
+
+## Performance
+
+- Spectral Analysis: 94% accuracy
+- Disease Detection: 89% accuracy
+- Fertilizer Recommendation: 96% test accuracy
+- Crop Yield Prediction: ~0.95 R2 score
+- Smart Irrigation: ~95% test accuracy
+
+---
+
+## Future Enhancements
+
+- Real-time camera integration
+- Historical trend tracking
+- Weather integration
+- Mobile app version
+- Time-series forecasting
+- IoT sensor integration
+- API and cloud deployment
+
+---
+
+## License
+
+Please refer to the dataset licenses for usage terms.
+
+---
+
+## Contributors
+
+- Development Team
+
+---
+
+## Support & Contact
+
+For questions or issues, consult the app Help page or email [contact-email].

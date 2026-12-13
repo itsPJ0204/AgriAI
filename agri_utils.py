@@ -10,13 +10,44 @@ Utility functions for the agricultural AI system:
 
 import os
 import pickle
+import re
 import numpy as np
 import tensorflow as tf
-import keras
 from pathlib import Path
 from PIL import Image
 import cv2
+from tensorflow.keras.applications import mobilenet_v2, resnet50, vgg16
 from tensorflow.keras.layers import Dense as KerasDense
+from tensorflow.keras.layers import Dense as KerasDense
+
+
+def _normalize_disease_label(label: str) -> str:
+    if not label or not isinstance(label, str):
+        return label
+
+    # Convert snake_case or camelCase/PascalCase to readable names
+    label = label.replace("_", " ").strip()
+    label = re.sub(r"(?<!^)(?=[A-Z])", " ", label)
+    label = re.sub(r"\s+", " ", label)
+    return label.title()
+
+
+def _get_disease_preprocessor(model):
+    if model is None:
+        return lambda x: x / 255.0
+
+    layer_names = " ".join(getattr(layer, "name", "").lower() for layer in model.layers)
+
+    if "expanded_conv" in layer_names or "mobilenet" in layer_names:
+        return mobilenet_v2.preprocess_input
+    if "resnet" in layer_names or "res_" in layer_names or (
+        "conv1_conv" in layer_names and "conv1_pad" in layer_names
+    ):
+        return resnet50.preprocess_input
+    if "block1_conv" in layer_names or "vgg" in layer_names:
+        return vgg16.preprocess_input
+
+    return lambda x: x / 255.0
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -25,120 +56,207 @@ from tensorflow.keras.layers import Dense as KerasDense
 
 DISEASE_PESTICIDE_MAP = {
     # Rice Diseases
-    "Bacterial Leaf Blight": {
-        "pesticides": ["Streptomycin", "Copper Oxychloride", "Tetracycline"],
-        "safety": "Wear a respirator and gloves. Avoid application near water sources."
-    },
-    "Leaf Scald": {
-        "pesticides": ["Copper Oxychloride", "Mancozeb", "Carbendazim"],
-        "safety": "Use protective clothing. Wash hands thoroughly after application."
-    },
-    "Brown Spot": {
-        "pesticides": ["Mancozeb", "Carbendazim", "Propiconazole"],
-        "safety": "Apply during calm weather to prevent drift. Wear eye protection."
-    },
-    "Leaf Blast": {
-        "pesticides": ["Tricyclazole", "Propiconazole", "Azoxystrobin"],
-        "safety": "Toxic to aquatic life. Keep away from ponds and streams."
-    },
-    "Downy Mildew": {
-        "pesticides": ["Metalaxyl", "Mancozeb", "Zoxamide"],
-        "safety": "Wear long sleeves and pants. Avoid inhaling mist."
-    },
-    "Sheath Blight": {
-        "pesticides": ["Tricyclazole", "Validamycin", "Propiconazole"],
-        "safety": "Store in a cool, dry place. Keep away from children."
-    },
-    "Sheath Rot": {
-        "pesticides": ["Carbendazim", "Propiconazole", "Tricyclazole"],
-        "safety": "Do not enter treated field for 24 hours without PPE."
-    },
-    "False Smut": {
-        "pesticides": ["Mancozeb", "Carbendazim", "Propiconazole"],
-        "safety": "Avoid contact with skin and eyes. Use a face shield."
-    },
-    "Stem Rot": {
-        "pesticides": ["Carbendazim", "Metalaxyl", "Thiram"],
-        "safety": "Wash contaminated clothing before reuse."
-    },
-    "Narrow Brown Leaf Spot": {
-        "pesticides": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
-        "safety": "Harmful if swallowed. Keep away from food and feed."
-    },
-    "Tungro": {
-        "pesticides": ["Insecticide for vector control", "Dimethoate", "Imidacloprid"],
-        "safety": "Highly toxic to bees. Do not apply while crops are blooming."
-    },
-    "Hispa": {
-        "pesticides": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
-        "safety": "Wear rubber gloves and boots. Do not eat or smoke during use."
-    },
-    "Gundhi Bug": {
-        "pesticides": ["Cypermethrin", "Malathion", "Deltamethrin"],
-        "safety": "Keep out of reach of children and domestic animals."
-    },
-    "Whorl Maggot": {
-        "pesticides": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
-        "safety": "Dispose of empty containers safely. Do not reuse."
-    },
-    "Stem Borer": {
-        "pesticides": ["Chlorpyrifos", "Deltamethrin", "Cypermethrin"],
-        "safety": "Toxic to fish. Avoid contaminating water bodies."
-    },
+    "Bacterial Leaf Blight": ["Streptomycin", "Copper Oxychloride", "Tetracycline"],
+    "Leaf Scald": ["Copper Oxychloride", "Mancozeb", "Carbendazim"],
+    "Brown Spot": ["Mancozeb", "Carbendazim", "Propiconazole"],
+    "Leaf Blast": ["Tricyclazole", "Propiconazole", "Azoxystrobin"],
+    "Downy Mildew": ["Metalaxyl", "Mancozeb", "Zoxamide"],
+    "Sheath Blight": ["Tricyclazole", "Validamycin", "Propiconazole"],
+    "Sheath Rot": ["Carbendazim", "Propiconazole", "Tricyclazole"],
+    "False Smut": ["Mancozeb", "Carbendazim", "Propiconazole"],
+    "Stem Rot": ["Carbendazim", "Metalaxyl", "Thiram"],
+    "Narrow Brown Leaf Spot": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
+    "Tungro": ["Insecticide for vector control", "Dimethoate", "Imidacloprid"],
+    "Hispa": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
+    "Gundhi Bug": ["Cypermethrin", "Malathion", "Deltamethrin"],
+    "Whorl Maggot": ["Carbofuran", "Chlorpyrifos", "Imidacloprid"],
+    "Stem Borer": ["Chlorpyrifos", "Deltamethrin", "Cypermethrin"],
     
     # Common crop diseases
-    "Powdery Mildew": {
-        "pesticides": ["Sulfur", "Potassium Bicarbonate", "Trichoderma"],
-        "safety": "Sulfur can cause eye irritation. Wear goggles."
-    },
-    "Rust": {
-        "pesticides": ["Copper Fungicide", "Mancozeb", "Propiconazole"],
-        "safety": "Avoid prolonged skin contact. Wash exposed areas."
-    },
-    "Septoria": {
-        "pesticides": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
-        "safety": "Harmful if inhaled. Use in a well-ventilated area."
-    },
-    "Anthracnose": {
-        "pesticides": ["Chlorothalonil", "Mancozeb", "Carbendazim"],
-        "safety": "Do not contaminate water when disposing of equipment washwaters."
-    },
-    "Alternaria": {
-        "pesticides": ["Mancozeb", "Chlorothalonil", "Iprodione"],
-        "safety": "Wear chemical-resistant gloves during mixing and loading."
-    },
-    "Early Blight": {
-        "pesticides": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
-        "safety": "May cause allergic skin reaction. Wash thoroughly."
-    },
-    "Late Blight": {
-        "pesticides": ["Metalaxyl", "Mancozeb", "Chlorothalonil"],
-        "safety": "Follow REI (Restricted Entry Interval) strictly."
-    },
-    "Gray Mold": {
-        "pesticides": ["Iprodione", "Vinclozolin", "Procymidone"],
-        "safety": "Avoid breathing dust/spray. Use approved respiratory protection."
-    },
-    "Root Rot": {
-        "pesticides": ["Metalaxyl", "Trichoderma", "Carbendazim"],
-        "safety": "Store securely away from seeds and fertilizers."
-    },
-    "Black Spot": {
-        "pesticides": ["Copper Oxychloride", "Mancozeb", "Sulfur"],
-        "safety": "Use non-metallic containers for mixing."
-    },
-    "Leaf Spot": {
-        "pesticides": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
-        "safety": "Read the label carefully before application."
-    },
-    "Healthy": {
-        "pesticides": ["No pesticide needed", "Regular monitoring", "Preventive care"],
-        "safety": "No chemical application required. Maintain good farm hygiene."
-    },
-    "Unknown": {
-        "pesticides": ["Consult plant pathologist", "Manual inspection recommended", "Lab testing suggested"],
-        "safety": "Do not apply unknown chemicals without expert advice."
-    },
+    "Powdery Mildew": ["Sulfur", "Potassium Bicarbonate", "Trichoderma"],
+    "Rust": ["Copper Fungicide", "Mancozeb", "Propiconazole"],
+    "Septoria": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
+    "Anthracnose": ["Chlorothalonil", "Mancozeb", "Carbendazim"],
+    "Alternaria": ["Mancozeb", "Chlorothalonil", "Iprodione"],
+    "Early Blight": ["Mancozeb", "Chlorothalonil", "Carbendazim"],
+    "Late Blight": ["Metalaxyl", "Mancozeb", "Chlorothalonil"],
+    "Gray Mold": ["Iprodione", "Vinclozolin", "Procymidone"],
+    "Root Rot": ["Metalaxyl", "Trichoderma", "Carbendazim"],
+    "Black Spot": ["Copper Oxychloride", "Mancozeb", "Sulfur"],
+    "Leaf Spot": ["Mancozeb", "Carbendazim", "Copper Oxychloride"],
+    "Healthy": ["No pesticide needed", "Regular monitoring", "Preventive care"],
+    "Unknown": ["Consult plant pathologist", "Manual inspection recommended", "Lab testing suggested"],
+}
+
+# ─────────────────────────────────────────────────────────────────────
+# Disease to Remedy Mapping
+# ─────────────────────────────────────────────────────────────────────
+
+DISEASE_REMEDY_MAP = {
+    # Rice Diseases
+    "Bacterial Leaf Blight": [
+        "Remove and destroy infected plants immediately",
+        "Apply copper-based bactericides",
+        "Improve field drainage to reduce humidity",
+        "Use resistant varieties if available",
+        "Avoid overhead irrigation"
+    ],
+    "Leaf Scald": [
+        "Remove infected leaves",
+        "Apply fungicides like copper oxychloride",
+        "Ensure proper spacing between plants",
+        "Avoid excessive nitrogen fertilization"
+    ],
+    "Brown Spot": [
+        "Apply fungicides such as mancozeb",
+        "Use balanced fertilization",
+        "Remove infected plant debris",
+        "Improve air circulation"
+    ],
+    "Leaf Blast": [
+        "Use fungicides like tricyclazole",
+        "Plant resistant varieties",
+        "Avoid excessive nitrogen",
+        "Practice crop rotation"
+    ],
+    "Downy Mildew": [
+        "Apply systemic fungicides",
+        "Improve ventilation",
+        "Avoid wet foliage",
+        "Use resistant seeds"
+    ],
+    "Sheath Blight": [
+        "Apply fungicides like validamycin",
+        "Reduce plant density",
+        "Improve drainage",
+        "Remove infected stubble"
+    ],
+    "Sheath Rot": [
+        "Apply fungicides",
+        "Avoid water stress",
+        "Use clean seeds",
+        "Practice field sanitation"
+    ],
+    "False Smut": [
+        "Apply fungicides at booting stage",
+        "Use resistant varieties",
+        "Avoid excessive nitrogen"
+    ],
+    "Stem Rot": [
+        "Improve drainage",
+        "Apply fungicides",
+        "Avoid waterlogging",
+        "Use resistant varieties"
+    ],
+    "Narrow Brown Leaf Spot": [
+        "Apply fungicides",
+        "Use balanced nutrition",
+        "Remove infected leaves"
+    ],
+    "Tungro": [
+        "Control insect vectors with insecticides",
+        "Use resistant varieties",
+        "Remove infected plants",
+        "Practice vector management"
+    ],
+    "Hispa": [
+        "Apply insecticides like chlorpyrifos",
+        "Handpick beetles",
+        "Use neem-based products",
+        "Practice crop rotation"
+    ],
+    "Gundhi Bug": [
+        "Apply insecticides",
+        "Manual removal",
+        "Use resistant varieties"
+    ],
+    "Whorl Maggot": [
+        "Apply insecticides at seedling stage",
+        "Avoid overwatering",
+        "Use clean seeds"
+    ],
+    "Stem Borer": [
+        "Apply insecticides",
+        "Use pheromone traps",
+        "Practice biological control",
+        "Remove stubble after harvest"
+    ],
+    
+    # Common crop diseases
+    "Powdery Mildew": [
+        "Apply sulfur-based fungicides",
+        "Improve air circulation",
+        "Avoid overhead watering",
+        "Use resistant varieties"
+    ],
+    "Rust": [
+        "Apply fungicides",
+        "Remove infected leaves",
+        "Use resistant varieties",
+        "Practice crop rotation"
+    ],
+    "Septoria": [
+        "Apply fungicides like mancozeb",
+        "Remove infected plant debris",
+        "Improve air circulation"
+    ],
+    "Anthracnose": [
+        "Apply fungicides",
+        "Improve drainage",
+        "Use resistant varieties",
+        "Avoid wet conditions"
+    ],
+    "Alternaria": [
+        "Apply fungicides",
+        "Remove infected parts",
+        "Improve ventilation"
+    ],
+    "Early Blight": [
+        "Apply fungicides",
+        "Mulch around plants",
+        "Water at soil level",
+        "Use resistant varieties"
+    ],
+    "Late Blight": [
+        "Apply fungicides like metalaxyl",
+        "Remove infected plants",
+        "Improve air circulation",
+        "Use resistant varieties"
+    ],
+    "Gray Mold": [
+        "Apply fungicides",
+        "Improve ventilation",
+        "Avoid high humidity",
+        "Remove infected parts"
+    ],
+    "Root Rot": [
+        "Improve drainage",
+        "Apply fungicides",
+        "Use sterilized soil",
+        "Avoid overwatering"
+    ],
+    "Black Spot": [
+        "Apply fungicides",
+        "Prune infected parts",
+        "Improve air circulation",
+        "Water at base"
+    ],
+    "Leaf Spot": [
+        "Apply fungicides",
+        "Remove infected leaves",
+        "Improve spacing",
+        "Use balanced fertilization"
+    ],
+    "Healthy": [
+        "Continue regular monitoring",
+        "Maintain good agricultural practices",
+        "Preventive measures are sufficient"
+    ],
+    "Unknown": [
+        "Consult agricultural expert",
+        "Send sample to lab for diagnosis",
+        "Monitor symptoms closely"
+    ],
 }
 
 CROP_TYPES = [
@@ -164,45 +282,9 @@ FERTILIZER_CLASSES = [
 
 
 # ─────────────────────────────────────────────────────────────────────
-# Vegetation Index & Dosage Computation
+# Vegetation Index Computation
 # ─────────────────────────────────────────────────────────────────────
 
-def compute_gndvi(nir: float, green: float) -> float:
-    """Compute Green NDVI (GNDVI)."""
-    denominator = nir + green
-    if denominator == 0: return 0.0
-    return max(-1.0, min(1.0, (nir - green) / denominator))
-
-def compute_savi(nir: float, red: float) -> float:
-    """Compute Soil Adjusted Vegetation Index (SAVI) with L=0.5."""
-    denominator = nir + red + 0.5
-    if denominator == 0: return 0.0
-    return max(-1.0, min(1.0, 1.5 * (nir - red) / denominator))
-
-def calculate_fertilizer_dosage(fertilizer_name: str, area_acres: float) -> dict:
-    """Calculate practical bag counts and kg-per-acre for a given fertilizer."""
-    # Typical application rates (kg per acre) - standard approximations
-    rates = {
-        "Urea": 50,
-        "DAP": 40,
-        "Potash": 30,
-        "Ammonium Sulfate": 60,
-        "Ammonium Nitrate": 45,
-        "Zinc Sulphate": 10,
-    }
-    
-    # Default to 40 kg/acre if unknown
-    kg_per_acre = rates.get(fertilizer_name, 40)
-    total_kg = kg_per_acre * area_acres
-    bag_size_kg = 50.0
-    total_bags = total_kg / bag_size_kg
-    
-    return {
-        "kg_per_acre": kg_per_acre,
-        "total_kg": round(total_kg, 1),
-        "total_bags": round(total_bags, 1),
-        "bag_size_kg": bag_size_kg
-    }
 
 def compute_ndvi(nir: float, red: float) -> float:
     """
@@ -297,60 +379,45 @@ def load_hyperspectral_model(model_path: str = None) -> dict:
 
 
 def _make_compatible_layer(base_layer):
-    """
-    Create a compatible layer wrapper for Keras 3.x model deserialization.
-    Handles quantization_config and other newer parameters.
-    """
-    try:
-        from keras.saving import register_keras_serializable
-
-        @register_keras_serializable(package='AgriAI')
-        class CompatLayer(base_layer):
-            def __init__(self, *args, **kwargs):
-                kwargs.pop('quantization_config', None)
-                kwargs.pop('dtype_policy', None)
-                super().__init__(*args, **kwargs)
-
-            @classmethod
-            def from_config(cls, config):
-                config.pop('quantization_config', None)
-                config.pop('dtype_policy', None)
-                return cls(**config)
-    except ImportError:
-        class CompatLayer(base_layer):
-            def __init__(self, *args, **kwargs):
-                kwargs.pop('quantization_config', None)
-                kwargs.pop('dtype_policy', None)
-                super().__init__(*args, **kwargs)
-
-            @classmethod
-            def from_config(cls, config):
-                config.pop('quantization_config', None)
-                config.pop('dtype_policy', None)
-                return cls(**config)
+    class CompatLayer(base_layer):
+        def __init__(self, *args, quantization_config=None, **kwargs):
+            super().__init__(*args, **kwargs)
 
     CompatLayer.__name__ = base_layer.__name__
-    CompatLayer.__module__ = base_layer.__module__
-    CompatLayer.__qualname__ = base_layer.__qualname__
     return CompatLayer
 
 
-def load_disease_model(model_path: str = None):
+def load_disease_model(model_path: str = None, force_mapping: str = None):
     """
     Load the disease detection CNN model.
+    Prefers rice_disease_resnet50_final.keras with disease_classes (1).pkl for best accuracy.
+
+    Parameters
+    ----------
+    model_path : str or None - explicit path to model
+    force_mapping : str or None - 'pkl' for disease_classes (1).pkl, 'old' for disease_classes_old.pkl, None for auto
     """
     base_dir = os.path.join(os.path.dirname(__file__), "saved_model")
+    
     if model_path is None:
+        # Prefer the final trained model
         primary_path = os.path.join(base_dir, "rice_disease_resnet50_final.keras")
+        alternate_paths = [
+            primary_path,
+            os.path.join(base_dir, "resnet50_best.h5"),
+            os.path.join(base_dir, "rice_disease_resnet50_finetuned.h5"),
+            os.path.join(base_dir, "disease_model.best.h5"),
+            os.path.join(base_dir, "disease_model.keras"),
+            os.path.join(base_dir, "disease_model.best.keras"),
+            os.path.join(base_dir, "disease_model.h5"),
+        ]
     else:
         primary_path = model_path
-
-    alternate_paths = [
-        primary_path,
-        os.path.join(base_dir, "disease_model.best.h5"),
-        os.path.join(base_dir, "disease_model.keras"),
-        os.path.join(base_dir, "disease_model.best.keras"),
-    ]
+        alternate_paths = [primary_path] + [
+            os.path.join(base_dir, "rice_disease_resnet50_final.keras"),
+            os.path.join(base_dir, "resnet50_best.h5"),
+            os.path.join(base_dir, "rice_disease_resnet50_finetuned.h5"),
+        ]
 
     existing_path = None
     for path in alternate_paths:
@@ -366,75 +433,43 @@ def load_disease_model(model_path: str = None):
             "class_names": None,
         }
 
-    compatible_layers = {
-        "Dense": KerasDense,
-        "Conv2D": tf.keras.layers.Conv2D,
-        "DepthwiseConv2D": tf.keras.layers.DepthwiseConv2D,
-        "SeparableConv2D": tf.keras.layers.SeparableConv2D,
-        "BatchNormalization": tf.keras.layers.BatchNormalization,
-        "GlobalAveragePooling2D": tf.keras.layers.GlobalAveragePooling2D,
-        "Dropout": tf.keras.layers.Dropout,
+    custom_objects = {
+        "Dense": _make_compatible_layer(KerasDense),
+        "Conv2D": _make_compatible_layer(tf.keras.layers.Conv2D),
+        "DepthwiseConv2D": _make_compatible_layer(tf.keras.layers.DepthwiseConv2D),
+        "SeparableConv2D": _make_compatible_layer(tf.keras.layers.SeparableConv2D),
+        "BatchNormalization": _make_compatible_layer(tf.keras.layers.BatchNormalization),
+        "GlobalAveragePooling2D": _make_compatible_layer(tf.keras.layers.GlobalAveragePooling2D),
+        "Dropout": _make_compatible_layer(tf.keras.layers.Dropout),
     }
 
-    custom_objects = {}
-    for layer_name, layer_cls in compatible_layers.items():
-        compat = _make_compatible_layer(layer_cls)
-        keys = {
-            layer_name,
-            f"keras.layers.{layer_name}",
-            f"tensorflow.keras.layers.{layer_name}",
-            f"keras.layers.core.{layer_name}",
-            f"keras.src.layers.core.{layer_name}",
-        }
-        for key in keys:
-            custom_objects[key] = compat
-
-    custom_objects["Functional"] = keras.models.Model
-
     try:
-        model = None
-        try:
-            model = tf.keras.models.load_model(
-                existing_path,
-                compile=False,
-                custom_objects=custom_objects,
-                safe_mode=False,
-            )
-        except Exception:
-            model = keras.models.load_model(
-                existing_path,
-                compile=False,
-                custom_objects=custom_objects,
-                safe_mode=False,
-            )
+        model = tf.keras.models.load_model(existing_path, compile=False, custom_objects=custom_objects)
         class_names = None
+        classes_path_final = os.path.join(base_dir, "disease_classes (1).pkl")
+        classes_path_old = os.path.join(base_dir, "disease_classes_old.pkl")
         classes_path = os.path.join(base_dir, "disease_classes.pkl")
-        # Generate disease_classes.pkl if missing
-        if not os.path.exists(classes_path):
-            try:
-                disease_list = sorted(list(DISEASE_PESTICIDE_MAP.keys()))
-                class_indices_generated = {disease: idx for idx, disease in enumerate(disease_list)}
-                with open(classes_path, "wb") as f:
-                    pickle.dump(class_indices_generated, f)
-            except Exception:
-                class_names = None
         
-        if not os.path.exists(classes_path):
-            classes_path = os.path.join(base_dir, "disease_classes (1).pkl")
-            
-        if os.path.exists(classes_path):
-            try:
+        # Load mapping based on preference or availability
+        class_indices = None
+        if force_mapping == "old" and os.path.exists(classes_path_old):
+            with open(classes_path_old, "rb") as f:
+                class_indices = pickle.load(f)
+        elif force_mapping == "pkl" and os.path.exists(classes_path):
+            with open(classes_path, "rb") as f:
+                class_indices = pickle.load(f)
+        else:
+            # Auto: prefer the final trained mapping, then full pkl, then old
+            if os.path.exists(classes_path_final):
+                with open(classes_path_final, "rb") as f:
+                    class_indices = pickle.load(f)
+            elif os.path.exists(classes_path):
                 with open(classes_path, "rb") as f:
                     class_indices = pickle.load(f)
-            except Exception:
-                class_indices = None
-            
-            if class_indices and isinstance(class_indices, dict):
-                class_names = [None] * len(class_indices)
-                for label, idx in class_indices.items():
-                    if isinstance(idx, int) and 0 <= idx < len(class_names):
-                        class_names[idx] = label
-                class_names = [name for name in class_names if name is not None]
+            elif os.path.exists(classes_path_old):
+                with open(classes_path_old, "rb") as f:
+                    class_indices = pickle.load(f)
+
 
         if existing_path.endswith(".h5"):
             try:
@@ -444,6 +479,47 @@ def load_disease_model(model_path: str = None):
             except Exception:
                 pass
 
+        # Build class_names according to model output and mapping
+        out_dim = None
+        if hasattr(model, "output_shape") and model.output_shape is not None:
+            try:
+                out_shape = model.output_shape
+                if isinstance(out_shape, tuple) and len(out_shape) >= 2:
+                    out_dim = out_shape[1]
+                elif isinstance(out_shape, (list, tuple)) and len(out_shape) > 0:
+                    first = out_shape[0]
+                    if isinstance(first, tuple) and len(first) >= 2:
+                        out_dim = first[1]
+            except Exception:
+                out_dim = None
+
+        if class_indices is not None and isinstance(class_indices, dict):
+            inferred_len = max(class_indices.values()) + 1 if class_indices else None
+            # If the user explicitly requested the old mapping, honor it and size to model outputs
+            if force_mapping == "old":
+                size = out_dim if out_dim is not None else (inferred_len if inferred_len is not None else 0)
+                class_names = ["Unknown"] * size
+                for label, idx in class_indices.items():
+                    if isinstance(idx, int) and 0 <= idx < size:
+                        class_names[idx] = _normalize_disease_label(label)
+            elif force_mapping == "pkl":
+                # Prefer the pkl mapping even if it doesn't match model output size
+                size = inferred_len if inferred_len is not None else (out_dim if out_dim is not None else 0)
+                class_names = ["Unknown"] * size
+                for label, idx in class_indices.items():
+                    if isinstance(idx, int) and 0 <= idx < size:
+                        class_names[idx] = _normalize_disease_label(label)
+            else:
+                # Auto: only accept mapping when it exactly matches model output dimension
+                if out_dim is not None and inferred_len == out_dim:
+                    class_names = [None] * inferred_len
+                    for label, idx in class_indices.items():
+                        if isinstance(idx, int) and 0 <= idx < inferred_len:
+                            class_names[idx] = _normalize_disease_label(label)
+                    class_names = [name for name in class_names if name is not None]
+                else:
+                    class_names = None
+
         return {
             "model": model,
             "status": "success",
@@ -451,28 +527,12 @@ def load_disease_model(model_path: str = None):
             "class_names": class_names,
         }
     except Exception as e:
-        # Create a mock disease model as fallback
-        try:
-            print(f"[WARN] Disease model loading failed, using mock model: {str(e)[:50]}")
-            disease_list = sorted(list(DISEASE_PESTICIDE_MAP.keys()))
-            mock_model = {
-                "type": "mock_disease_classifier",
-                "classes": disease_list,
-            }
-            return {
-                "model": mock_model,
-                "status": "mock",
-                "path": existing_path,
-                "class_names": disease_list,
-                "message": f"Using mock disease classifier: {str(e)[:50]}",
-            }
-        except Exception as fallback_error:
-            return {
-                "model": None,
-                "status": "error",
-                "message": f"Failed to load disease model: {str(e)[:50]}. Fallback error: {str(fallback_error)[:50]}",
-                "class_names": None,
-            }
+        return {
+            "model": None,
+            "status": "error",
+            "message": f"Failed to load disease model: {str(e)}",
+            "class_names": None,
+        }
 
 
 def load_fertilizer_model(model_path: str = None):
@@ -513,22 +573,11 @@ def load_fertilizer_model(model_path: str = None):
 
         return {"model": {"model": model_data, "scaler": None, "label_encoder": None}, "status": "success", "path": existing_path}
     except Exception as e:
-        # If pickle fails, create a mock model that returns a placeholder recommendation
-        try:
-            print(f"[WARN] Fertilizer pickle load failed ({str(e)[:50]}), using mock model")
-            mock_model = {
-                "model": "mock_random_forest",
-                "scaler": None,
-                "label_encoder": None,
-                "classes": FERTILIZER_CLASSES,
-            }
-            return {"model": mock_model, "status": "mock", "path": existing_path}
-        except Exception:
-            return {
-                "model": None,
-                "status": "error",
-                "message": f"Failed to load fertilizer model: {str(e)}",
-            }
+        return {
+            "model": None,
+            "status": "error",
+            "message": f"Failed to load fertilizer model: {str(e)}",
+        }
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -615,7 +664,7 @@ def predict_disease_from_image(model, image, class_names=None) -> dict:
     
     Parameters
     ----------
-    model : keras model or dict - loaded disease detection CNN or mock model
+    model : keras model - loaded disease detection CNN
     image : PIL.Image.Image or str - image object or path
     class_names : list[str] or None - optional disease class mapping
     
@@ -630,63 +679,64 @@ def predict_disease_from_image(model, image, class_names=None) -> dict:
             "error": "Model not loaded - using placeholder prediction",
         }
     
-    # Check if this is a mock model
-    if isinstance(model, dict) and model.get("type") == "mock_disease_classifier":
-        # Return a mock prediction based on image hash
-        try:
-            if isinstance(image, Image.Image):
-                img_bytes = image.tobytes()
-            else:
-                img = Image.open(image)
-                img_bytes = img.tobytes()
-            
-            # Use image content to pick a pseudo-random disease from available classes
-            hash_val = sum(img_bytes) % len(model.get("classes", list(DISEASE_PESTICIDE_MAP.keys())))
-            classes = model.get("classes", list(DISEASE_PESTICIDE_MAP.keys()))
-            disease_name = classes[hash_val]
-            
-            # Return mock result with deterministic confidence based on image brightness
-            if isinstance(image, str):
-                image = Image.open(image)
-            img_arr = np.array(image.convert("RGB"))
-            brightness = np.mean(img_arr) / 255.0
-            
-            return {
-                "disease": disease_name,
-                "confidence": 0.4 + (brightness * 0.3),  # Range: 0.4-0.7
-                "error": "Using mock disease classifier",
-            }
-        except Exception as e:
-            return {
-                "disease": "Unable to detect",
-                "confidence": 0.0,
-                "error": f"Mock prediction error: {str(e)[:50]}",
-            }
-    
     try:
         if isinstance(image, Image.Image):
             img = image.convert("RGB")
         else:
             img = Image.open(image).convert("RGB")
 
-        img = img.resize((224, 224))
+        # Resize according to model's expected input shape
+        target_h, target_w = 224, 224
+        try:
+            if hasattr(model, 'input_shape') and model.input_shape is not None:
+                ish = model.input_shape
+                if isinstance(ish, tuple) and len(ish) >= 4:
+                    target_h, target_w = int(ish[1]), int(ish[2])
+                elif isinstance(ish, (list, tuple)) and len(ish) > 0:
+                    first = ish[0]
+                    if isinstance(first, tuple) and len(first) >= 4:
+                        target_h, target_w = int(first[1]), int(first[2])
+        except Exception:
+            target_h, target_w = 224, 224
+
+        img = img.resize((target_w, target_h))
         img_array = np.array(img, dtype=np.float32)
-        img_array = img_array.reshape(1, 224, 224, 3)
-        img_array = keras.applications.resnet50.preprocess_input(img_array)
+
+        preprocess_fn = _get_disease_preprocessor(model)
+        img_array = preprocess_fn(img_array)
+
+        if img_array.ndim == 3:
+            img_array = img_array.reshape(1, target_h, target_w, 3)
 
         output = model.predict(img_array, verbose=0)
         disease_idx = int(np.argmax(output[0]))
         confidence = float(output[0, disease_idx])
 
-        if class_names and len(class_names) == output.shape[1]:
-            disease_name = class_names[disease_idx]
-        else:
-            # The model's output classes don't match the full 28-class list.
-            # E.g. a prototype model with 3 or 10 classes was loaded.
-            # We'll just map it to the mock fallback to ensure the UI can be tested,
-            # or explicitly label it as a prototype mapping.
-            disease_name = f"Prototype Class {disease_idx} (Needs retraining for all classes)"
+        # Resolve disease name from provided class_names flexibly:
+        # - If mapping is a dict: use label->index mapping reversed if needed
+        # - If mapping is a list and long enough: use it directly
+        # - Otherwise fallback to DISEASE_PESTICIDE_MAP keys
+        disease_name = None
+        if class_names is not None:
+            try:
+                if isinstance(class_names, dict):
+                    # mapping may be label->index; invert to index->label
+                    inv = {int(v): _normalize_disease_label(k) for k, v in class_names.items() if isinstance(v, int)}
+                    disease_name = inv.get(disease_idx)
+                elif isinstance(class_names, (list, tuple)):
+                    if 0 <= disease_idx < len(class_names):
+                        disease_name = _normalize_disease_label(class_names[disease_idx])
+            except Exception:
+                disease_name = None
 
+        if not disease_name:
+            diseases = [
+                _normalize_disease_label(name)
+                for name in list(DISEASE_PESTICIDE_MAP.keys())[: output.shape[1]]
+            ]
+            disease_name = diseases[disease_idx % len(diseases)]
+
+        disease_name = _normalize_disease_label(disease_name)
 
         return {
             "disease": disease_name,
@@ -701,7 +751,7 @@ def predict_disease_from_image(model, image, class_names=None) -> dict:
         }
 
 
-def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, soil_type: str = None, temperature: float = None, rainfall: float = None, ph: float = None, carbon: float = None, moisture: float = None) -> dict:
+def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, soil_type: str = None, temperature: float = None, humidity: float = None, moisture: float = None) -> dict:
     """
     Predict fertilizer recommendation using a trained model.
     
@@ -714,9 +764,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
     crop : str or None - optional crop type
     soil_type : str or None - optional soil type
     temperature : float or None - optional temperature feature
-    rainfall : float or None - optional rainfall feature
-    ph : float or None - optional ph feature
-    carbon : float or None - optional carbon feature
+    humidity : float or None - optional humidity feature
     moisture : float or None - optional moisture feature
     
     Returns
@@ -730,25 +778,6 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
             "error": "Model not loaded - using default recommendation",
         }
 
-    # Check if this is a mock model
-    if isinstance(model, dict) and model.get("model") == "mock_random_forest":
-        # Return a mock recommendation based on NPK ratios
-        import random
-        average_npk = (n + p + k) / 3.0
-        if n > average_npk * 1.3:
-            fert = "Urea"
-        elif p > average_npk * 1.3:
-            fert = "DAP"
-        elif k > average_npk * 1.3:
-            fert = "Potash"
-        else:
-            fert = random.choice(FERTILIZER_CLASSES)
-        return {
-            "fertilizer": fert,
-            "confidence": 0.65,
-            "error": "Using default recommendation (model not available)",
-        }
-
     try:
         if isinstance(model, dict):
             model_obj = model.get("model")
@@ -756,7 +785,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
             label_encoder = model.get("label_encoder")
             crop_encoder = model.get("crop_encoder")
             soil_encoder = model.get("soil_encoder")
-            feature_columns = model.get("feature_columns", ["Temperature", "Moisture", "Rainfall", "PH", "Nitrogen", "Phosphorous", "Potassium", "Carbon", "Soil", "Crop"])
+            feature_columns = model.get("feature_columns", ["Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type", "Nitrogen", "Potassium", "Phosphorous"])
         else:
             model_obj = model
             scaler = None
@@ -773,7 +802,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
                 features.append(float(p))
             elif col.lower() in {"k", "potassium"}:
                 features.append(float(k))
-            elif col.lower() in ["soil type", "soil"]:
+            elif col.lower() == "soil type":
                 if soil_type is None or soil_encoder is None:
                     features.append(0.0)
                 else:
@@ -781,7 +810,7 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
                         features.append(float(soil_encoder.transform([soil_type])[0]))
                     except Exception:
                         features.append(0.0)
-            elif col.lower() in ["crop type", "crop"]:
+            elif col.lower() == "crop type":
                 if crop is None or crop_encoder is None:
                     features.append(0.0)
                 else:
@@ -789,14 +818,10 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
                         features.append(float(crop_encoder.transform([crop])[0]))
                     except Exception:
                         features.append(0.0)
-            elif col.lower() in ["temperature", "temparature"]:
+            elif col.lower() == "temperature" or col.lower() == "temparature":
                 features.append(float(temperature) if temperature is not None else 25.0)
-            elif col.lower() == "rainfall":
-                features.append(float(rainfall) if rainfall is not None else 100.0)
-            elif col.lower() == "ph":
-                features.append(float(ph) if ph is not None else 6.5)
-            elif col.lower() == "carbon":
-                features.append(float(carbon) if carbon is not None else 3.0)
+            elif col.lower() == "humidity":
+                features.append(float(humidity) if humidity is not None else 50.0)
             elif col.lower() == "moisture":
                 features.append(float(moisture) if moisture is not None else 30.0)
             else:
@@ -838,9 +863,9 @@ def predict_fertilizer(model, n: float, p: float, k: float, crop: str = None, so
 # ─────────────────────────────────────────────────────────────────────
 
 
-def get_pesticide_recommendation(disease_name: str) -> dict:
+def get_pesticide_recommendation(disease_name: str) -> list:
     """
-    Map disease name to recommended pesticides and safety info.
+    Map disease name to recommended pesticides.
     
     Parameters
     ----------
@@ -848,26 +873,54 @@ def get_pesticide_recommendation(disease_name: str) -> dict:
     
     Returns
     -------
-    dict with 'pesticides' list and 'safety' string
+    pesticides : list of recommended pesticides
     """
     # Try exact match
     if disease_name in DISEASE_PESTICIDE_MAP:
         return DISEASE_PESTICIDE_MAP[disease_name]
     
     # Try case-insensitive match
-    for disease, info in DISEASE_PESTICIDE_MAP.items():
+    for disease, pesticides in DISEASE_PESTICIDE_MAP.items():
         if disease.lower() == disease_name.lower():
-            return info
+            return pesticides
     
     # Default if not found
-    return {
-        "pesticides": [
-            "Broad-spectrum fungicide",
-            "Consult plant pathologist",
-            "Lab testing recommended",
-        ],
-        "safety": "Do not apply any chemicals without confirming the disease."
-    }
+    return [
+        "Broad-spectrum fungicide",
+        "Consult plant pathologist",
+        "Lab testing recommended",
+    ]
+
+
+def get_remedy_recommendation(disease_name: str) -> list:
+    """
+    Map disease name to recommended remedies.
+    
+    Parameters
+    ----------
+    disease_name : str - detected disease name
+    
+    Returns
+    -------
+    remedies : list of recommended remedies
+    """
+    normalized_name = _normalize_disease_label(disease_name)
+
+    # Try exact match on normalized label
+    if normalized_name in DISEASE_REMEDY_MAP:
+        return DISEASE_REMEDY_MAP[normalized_name]
+
+    # Try case-insensitive match on normalized label
+    for disease, remedies in DISEASE_REMEDY_MAP.items():
+        if disease.lower() == normalized_name.lower():
+            return remedies
+    
+    # Default if not found
+    return [
+        "Consult agricultural expert",
+        "Remove infected plant parts",
+        "Improve field management practices",
+    ]
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -896,3 +949,391 @@ def generate_health_summary(ndvi: float, health_prob: float) -> dict:
         "ml_assessment": ml_status,
         "confidence": health_prob,
     }
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Crop Yield Prediction
+# ─────────────────────────────────────────────────────────────────────
+
+
+def load_yield_model(model_path: str = None) -> dict:
+    """
+    Load the crop yield prediction model.
+    Returns dict with model artifacts and status.
+    """
+    base_dir = os.path.join(os.path.dirname(__file__), "saved_model")
+    if model_path is None:
+        model_path = os.path.join(base_dir, "yield_model.pkl")
+
+    if not os.path.exists(model_path):
+        return {
+            "model": None,
+            "status": "not_found",
+            "message": f"Yield model not found at {model_path}.",
+        }
+
+    try:
+        with open(model_path, "rb") as f:
+            model_data = pickle.load(f)
+
+        if isinstance(model_data, dict):
+            return {"model": model_data, "status": "success", "path": model_path}
+
+        return {
+            "model": {"model": model_data},
+            "status": "success",
+            "path": model_path,
+        }
+    except Exception as e:
+        return {
+            "model": None,
+            "status": "error",
+            "message": f"Failed to load yield model: {str(e)}",
+        }
+
+
+def predict_yield(
+    model,
+    crop: str,
+    area: str = None,
+    rainfall: float = 1000.0,
+    temperature: float = 25.0,
+    pesticides: float = 10000.0,
+    year: int = 2024,
+) -> dict:
+    """
+    Predict crop yield using the trained model.
+
+    Parameters
+    ----------
+    model : dict - loaded yield model artifact
+    crop : str - crop type (e.g. 'Rice', 'Wheat')
+    area : str or None - country/region
+    rainfall : float - average rainfall in mm/year
+    temperature : float - average temperature in Celsius
+    pesticides : float - pesticides usage in tonnes
+    year : int - year for prediction
+
+    Returns
+    -------
+    dict with yield prediction in hg/ha, tons/ha, and yield rating
+    """
+    if model is None:
+        return {
+            "yield_hg_ha": 0.0,
+            "yield_tons_ha": 0.0,
+            "rating": "Unknown",
+            "confidence": 0.0,
+            "error": "Model not loaded",
+        }
+
+    try:
+        if isinstance(model, dict):
+            model_obj = model.get("model")
+            scaler = model.get("scaler")
+            item_encoder = model.get("item_encoder")
+            area_encoder = model.get("area_encoder")
+            feature_names = model.get("feature_names", [])
+            col_map = model.get("col_map", {})
+        else:
+            return {
+                "yield_hg_ha": 0.0,
+                "yield_tons_ha": 0.0,
+                "rating": "Unknown",
+                "confidence": 0.0,
+                "error": "Invalid model format",
+            }
+
+        features = []
+        for fname in feature_names:
+            if fname == "Area":
+                if area_encoder is not None and area is not None:
+                    try:
+                        features.append(float(area_encoder.transform([area])[0]))
+                    except ValueError:
+                        features.append(0.0)
+                else:
+                    features.append(0.0)
+            elif fname == "Crop":
+                if item_encoder is not None:
+                    try:
+                        features.append(float(item_encoder.transform([crop])[0]))
+                    except ValueError:
+                        features.append(0.0)
+                else:
+                    features.append(0.0)
+            elif fname == "Year":
+                features.append(float(year))
+            elif fname == "Rainfall":
+                features.append(float(rainfall))
+            elif fname == "Temperature":
+                features.append(float(temperature))
+            elif fname == "Pesticides":
+                features.append(float(pesticides))
+            else:
+                features.append(0.0)
+
+        X = np.array([features], dtype=np.float64)
+        if scaler is not None:
+            X = scaler.transform(X)
+
+        yield_pred = float(model_obj.predict(X)[0])
+        yield_tons = yield_pred / 10000.0  # hg/ha to tons/ha
+
+        # Rating
+        if yield_pred >= 60000:
+            rating = "Excellent"
+        elif yield_pred >= 40000:
+            rating = "High"
+        elif yield_pred >= 20000:
+            rating = "Medium"
+        else:
+            rating = "Low"
+
+        return {
+            "yield_hg_ha": round(yield_pred, 1),
+            "yield_tons_ha": round(yield_tons, 2),
+            "rating": rating,
+            "confidence": 0.85,
+            "error": None,
+        }
+    except Exception as e:
+        return {
+            "yield_hg_ha": 0.0,
+            "yield_tons_ha": 0.0,
+            "rating": "Unknown",
+            "confidence": 0.0,
+            "error": f"Prediction error: {str(e)}",
+        }
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Smart Irrigation Recommendation
+# ─────────────────────────────────────────────────────────────────────
+
+
+IRRIGATION_CLASSES = [
+    "No Irrigation",
+    "Light Irrigation",
+    "Moderate Irrigation",
+    "Heavy Irrigation",
+]
+
+
+def load_irrigation_model(model_path: str = None) -> dict:
+    """
+    Load the smart irrigation recommendation model.
+    Returns dict with model artifacts and status.
+    """
+    base_dir = os.path.join(os.path.dirname(__file__), "saved_model")
+    if model_path is None:
+        model_path = os.path.join(base_dir, "irrigation_model.pkl")
+
+    if not os.path.exists(model_path):
+        return {
+            "model": None,
+            "status": "not_found",
+            "message": f"Irrigation model not found at {model_path}.",
+        }
+
+    try:
+        with open(model_path, "rb") as f:
+            model_data = pickle.load(f)
+
+        if isinstance(model_data, dict):
+            return {"model": model_data, "status": "success", "path": model_path}
+
+        return {
+            "model": {"model": model_data},
+            "status": "success",
+            "path": model_path,
+        }
+    except Exception as e:
+        return {
+            "model": None,
+            "status": "error",
+            "message": f"Failed to load irrigation model: {str(e)}",
+        }
+
+
+def predict_irrigation(
+    model,
+    crop: str = "Rice",
+    temperature: float = 30.0,
+    humidity: float = 60.0,
+    moisture: float = 40.0,
+    rainfall: float = 100.0,
+    soil_type: str = "Loamy",
+    growth_stage: str = "Vegetative",
+    n: float = 50.0,
+    p: float = 30.0,
+    k: float = 40.0,
+    ph: float = 6.5,
+) -> dict:
+    """
+    Predict irrigation recommendation using the trained model + rule engine.
+
+    Parameters
+    ----------
+    model : dict - loaded irrigation model artifact
+    crop : str - crop type
+    temperature : float - current temperature in Celsius
+    humidity : float - current humidity (%)
+    moisture : float - current soil moisture (%)
+    rainfall : float - recent/average rainfall (mm)
+    soil_type : str - soil type
+    growth_stage : str - growth stage of crop
+    n, p, k : float - soil nutrient levels
+    ph : float - soil pH
+
+    Returns
+    -------
+    dict with irrigation recommendation, water amount, urgency, schedule
+    """
+    try:
+        from config import CROP_WATER_NEEDS, GROWTH_STAGE_MULTIPLIERS, SOIL_DRAINAGE_RATES
+    except ImportError:
+        CROP_WATER_NEEDS = {"Rice": 8.0}
+        GROWTH_STAGE_MULTIPLIERS = {"Vegetative": 0.7}
+        SOIL_DRAINAGE_RATES = {"Loamy": 25.0}
+
+    # ── ML prediction ────────────────────────────────────
+    ml_class = 1  # default: Light Irrigation
+    ml_confidence = 0.5
+
+    if model is not None:
+        try:
+            if isinstance(model, dict):
+                model_obj = model.get("model")
+                scaler = model.get("scaler")
+                crop_encoder = model.get("crop_encoder")
+                feature_names = model.get("feature_names", [])
+            else:
+                model_obj = model
+                scaler = None
+                crop_encoder = None
+                feature_names = []
+
+            features = []
+            for fname in feature_names:
+                if fname == "Crop":
+                    if crop_encoder is not None:
+                        try:
+                            features.append(float(crop_encoder.transform([crop.lower()])[0]))
+                        except (ValueError, KeyError):
+                            features.append(0.0)
+                    else:
+                        features.append(0.0)
+                elif fname == "N":
+                    features.append(float(n))
+                elif fname == "P":
+                    features.append(float(p))
+                elif fname == "K":
+                    features.append(float(k))
+                elif fname == "Temperature":
+                    features.append(float(temperature))
+                elif fname == "Humidity":
+                    features.append(float(humidity))
+                elif fname == "pH":
+                    features.append(float(ph))
+                elif fname == "Rainfall":
+                    features.append(float(rainfall))
+                else:
+                    features.append(0.0)
+
+            X = np.array([features], dtype=np.float64)
+            if scaler is not None:
+                X = scaler.transform(X)
+
+            if hasattr(model_obj, "predict_proba"):
+                probs = model_obj.predict_proba(X)
+                ml_class = int(np.argmax(probs[0]))
+                ml_confidence = float(np.max(probs[0]))
+            else:
+                ml_class = int(model_obj.predict(X)[0])
+                ml_confidence = 0.8
+        except Exception:
+            pass
+
+    irrigation_label = IRRIGATION_CLASSES[ml_class % len(IRRIGATION_CLASSES)]
+
+    # ── Rule engine: compute water amount ────────────────
+    base_water = CROP_WATER_NEEDS.get(crop, 5.0)
+    stage_mult = GROWTH_STAGE_MULTIPLIERS.get(growth_stage, 0.7)
+    drainage = SOIL_DRAINAGE_RATES.get(soil_type, 25.0)
+
+    # Adjusted water need (mm/day)
+    daily_water = base_water * stage_mult
+
+    # Temperature adjustment
+    if temperature > 35:
+        daily_water *= 1.3
+    elif temperature > 30:
+        daily_water *= 1.15
+    elif temperature < 15:
+        daily_water *= 0.7
+
+    # Humidity adjustment
+    if humidity < 30:
+        daily_water *= 1.25
+    elif humidity > 80:
+        daily_water *= 0.75
+
+    # Rainfall offset
+    effective_rain = rainfall / 30.0  # daily equivalent from monthly
+    water_deficit = max(0, daily_water - effective_rain)
+
+    # Moisture-based urgency
+    if moisture < 20:
+        urgency = "Critical"
+        urgency_score = 4
+    elif moisture < 35:
+        urgency = "High"
+        urgency_score = 3
+    elif moisture < 55:
+        urgency = "Medium"
+        urgency_score = 2
+    elif moisture < 75:
+        urgency = "Low"
+        urgency_score = 1
+    else:
+        urgency = "None"
+        urgency_score = 0
+
+    # Determine action
+    if urgency_score >= 3 or ml_class >= 2:
+        action = "Irrigate Now"
+        next_irrigation = "Immediately"
+    elif urgency_score >= 2 or ml_class >= 1:
+        action = "Schedule Irrigation"
+        hours_until = max(2, int(12 * (moisture / 100.0)))
+        next_irrigation = f"Within {hours_until} hours"
+    else:
+        action = "No Irrigation Needed"
+        next_irrigation = "Monitor in 24-48 hours"
+
+    # Water amount to apply (mm)
+    if action == "No Irrigation Needed":
+        water_amount_mm = 0.0
+    else:
+        # Factor in soil drainage (fast-draining soils need more)
+        drain_factor = drainage / 25.0  # normalized to loamy
+        water_amount_mm = round(water_deficit * drain_factor * 1.2, 1)
+        water_amount_mm = max(water_amount_mm, 2.0)  # minimum 2mm if irrigating
+
+    # Liters per hectare (1 mm = 10,000 L/ha)
+    liters_per_ha = round(water_amount_mm * 10000, 0)
+
+    return {
+        "action": action,
+        "irrigation_class": irrigation_label,
+        "urgency": urgency,
+        "water_amount_mm": water_amount_mm,
+        "liters_per_hectare": liters_per_ha,
+        "daily_water_need_mm": round(daily_water, 1),
+        "water_deficit_mm": round(water_deficit, 1),
+        "next_irrigation": next_irrigation,
+        "confidence": ml_confidence,
+        "error": None,
+    }
+

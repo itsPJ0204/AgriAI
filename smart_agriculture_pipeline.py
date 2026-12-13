@@ -27,6 +27,8 @@ from inference import HyperspectralPredictor
 # --------------- Model paths --------------------------------------------------
 HYPERSPECTRAL_MODEL_PATH = config.MODEL_PATH
 DISEASE_MODEL_PATHS = [
+    os.path.join(config.SAVED_MODEL_DIR, "rice_disease_resnet50_finetuned.h5"),
+    os.path.join(config.SAVED_MODEL_DIR, "resnet50_best.h5"),
     os.path.join(config.SAVED_MODEL_DIR, "disease_model.keras"),
     os.path.join(config.SAVED_MODEL_DIR, "disease_model.best.keras"),
     os.path.join(config.SAVED_MODEL_DIR, "disease_model.h5"),
@@ -157,8 +159,7 @@ def predict_disease(
         disease_model = load_disease_model()
 
     img = image.load_img(image_path, target_size=(224, 224))
-    x = image.img_to_array(img)
-    x = (x / 127.5) - 1.0
+    x = image.img_to_array(img) / 255.0
     x = np.expand_dims(x, axis=0)
 
     preds = disease_model.predict(x, verbose=0)

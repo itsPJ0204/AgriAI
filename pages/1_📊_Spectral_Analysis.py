@@ -7,12 +7,17 @@ Hyperspectral-based crop prediction and health assessment.
 import streamlit as st
 import numpy as np
 import pandas as pd
+from PIL import Image
+from io import BytesIO
 from agri_utils import (
     load_hyperspectral_model,
+    load_disease_model,
     compute_ndvi,
     compute_ndre,
     predict_crop_and_health,
+    predict_disease_from_image,
     generate_health_summary,
+    DISEASE_REMEDY_MAP,
 )
 
 
@@ -25,13 +30,86 @@ def main():
     
     st.title("🔬 Spectral Analysis")
     
-    # Load model
+    # Load models
     model_info = load_hyperspectral_model()
     model = model_info.get("model")
     
+    disease_model_info = load_disease_model()
+    disease_model = disease_model_info.get("model")
+    disease_classes = disease_model_info.get("class_names")
+    
     st.markdown("---")
     
-    # Simple two-column layout
+    # Image Upload Section for Crop Health Analysis
+    st.subheader("📸 Crop Image Analysis")
+    
+    col_upload1, col_upload2 = st.columns([2, 1])
+    
+    with col_upload1:
+        uploaded_image = st.file_uploader(
+            "Upload a crop leaf image for health analysis",
+            type=["jpg", "jpeg", "png", "bmp"],
+            label_visibility="collapsed"
+        )
+    
+    if uploaded_image is not None:
+        # Display uploaded image
+        image = Image.open(uploaded_image)
+        st.image(image, caption="Uploaded Crop Image", width=300)
+        
+        # Predict disease/health from image
+        if st.button("🔍 Analyze Image Health", key="image_analysis_btn"):
+            with st.spinner("Analyzing crop image..."):
+                disease_result = predict_disease_from_image(
+                    disease_model,
+                    image,
+                    class_names=disease_classes
+                )
+            
+            st.session_state["disease_result"] = disease_result
+            st.success("✅ Image analysis complete!")
+    
+    # Display Disease/Health Analysis Results
+    if "disease_result" in st.session_state:
+        disease_result = st.session_state["disease_result"]
+        
+        st.markdown("---")
+        st.subheader("🏥 Crop Health Assessment")
+        
+        col_health1, col_health2 = st.columns(2)
+        
+        with col_health1:
+            disease_name = disease_result.get("disease", "Unknown")
+            confidence = disease_result.get("confidence", 0.0)
+            
+            if disease_name.lower() == "healthy" or disease_name.lower() == "normal":
+                st.success(f"🟢 **Status: Healthy**")
+                health_score = 1.0
+            elif confidence > 0.7:
+                st.error(f"🔴 **Detected: {disease_name}**")
+                health_score = 1.0 - confidence
+            elif confidence > 0.5:
+                st.warning(f"🟡 **Detected: {disease_name}**")
+                health_score = 1.0 - confidence
+            else:
+                st.info(f"❓ **Uncertain Detection: {disease_name}**")
+                health_score = 1.0 - confidence
+            
+            st.write(f"**Confidence:** {confidence*100:.1f}%")
+        
+        with col_health2:
+            # Show disease/health mapping
+            if disease_name in DISEASE_REMEDY_MAP:
+                st.subheader(f"💊 Remedies for {disease_name}")
+                remedies = DISEASE_REMEDY_MAP[disease_name]
+                for i, remedy in enumerate(remedies, 1):
+                    st.write(f"{i}. {remedy}")
+            else:
+                st.info("No specific remedies found for this condition.")
+        
+        st.markdown("---")
+    
+    st.markdown("---")
     col1, col2 = st.columns(2, gap="large")
     
     with col1:

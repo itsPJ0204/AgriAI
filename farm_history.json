@@ -1,0 +1,16 @@
+{
+    "Field 1": {
+        "farmer_name": "alok",
+        "crop": "Rice",
+        "region": "India",
+        "soil_type": "Loamy",
+        "growth_stage": "Vegetative",
+        "year": 2026,
+        "pesticides": 100.0,
+        "temperature": 20.80173,
+        "humidity": 47.50375,
+        "moisture": 37.08057,
+        "rainfall": 87.65265,
+        "ph": 6.594851
+    }
+}

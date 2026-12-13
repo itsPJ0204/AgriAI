@@ -11,7 +11,7 @@ import pandas as pd
 from agri_utils import (
     load_disease_model,
     predict_disease_from_image,
-    get_pesticide_recommendation,
+    get_remedy_recommendation,
 )
 
 
@@ -24,16 +24,7 @@ def main():
     
     st.title("🦠 Disease Detection")
     
-    # Load model
-    model_info = load_disease_model()
-    model = model_info.get("model")
-
-    if model_info.get("status") == "success":
-        st.success("Disease model loaded successfully")
-        st.caption(f"Model path: {model_info.get('path')}")
-    else:
-        st.warning(model_info.get("message", "Disease model could not be loaded."))
-        st.caption(f"Attempted path: {model_info.get('path', 'unknown')}")
+    # Model will be loaded after user selects settings (so force option can be applied)
     
     st.markdown("---")
     
@@ -51,7 +42,7 @@ def main():
         
         if uploaded_file is not None:
             image = Image.open(uploaded_file)
-            st.image(image, use_column_width=True, caption="Uploaded image")
+            st.image(image, caption="Uploaded image")
             st.session_state["disease_image"] = image
             st.session_state["image_name"] = uploaded_file.name
     
@@ -66,12 +57,22 @@ def main():
             step=0.05,
             help="Minimum confidence to report a disease",
         )
-        
+
         st.markdown("**Sample crops**")
         st.info("Rice, Corn, Wheat, Tomato, Potato, Chili")
     
     st.markdown("---")
     
+    # Load model with default optimal configuration
+    model_info = load_disease_model()
+    model = model_info.get("model")
+
+    if model_info.get("status") == "success":
+        st.success("Disease model loaded successfully")
+        st.caption(f"Model: rice_disease_resnet50_final.keras | Classes: {len(model_info.get('class_names') or [])}")
+    else:
+        st.warning(model_info.get("message", "Disease model could not be loaded."))
+
     # Detection button
     if st.button("🔍 Detect Disease", use_container_width=True, key="detect_btn"):
         if "disease_image" not in st.session_state:
@@ -118,26 +119,24 @@ def main():
         
         st.markdown("---")
         
-        # Pesticide recommendations
-        st.subheader("💊 Recommended Pesticides")
+        # Remedy recommendations
+        st.subheader("💊 Recommended Remedies")
         
-        pesticides = get_pesticide_recommendation(disease)
+        remedies = get_remedy_recommendation(disease)
         
-        for i, pesticide_name in enumerate(pesticides[:3], 1):
-            st.write(f"**{i}. {pesticide_name}**")
-            st.write("- Application: Follow product label instructions")
+        for i, remedy in enumerate(remedies[:5], 1):
+            st.write(f"**{i}. {remedy}**")
             st.divider()
         
         st.markdown("---")
         
         # Summary table
         summary_data = {
-            "Metric": ["Disease", "Confidence", "Risk Level", "Top Pesticide"],
+            "Metric": ["Disease", "Confidence", "Risk Level"],
             "Value": [
                 disease,
                 f"{confidence*100:.1f}%",
                 "High" if confidence > 0.7 else "Medium" if confidence > 0.5 else "Low",
-                pesticides[0] if pesticides else "Unknown",
             ]
         }
         
